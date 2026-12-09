@@ -32,7 +32,7 @@ class SubmissionApiTests extends IntegrationTestBase {
         return rest.exchange(
                 "/api/opportunities/submissions",
                 HttpMethod.POST,
-                new HttpEntity<>(opportunityBody(title, "HACKATHON", "2027-06-01T10:00:00", "java"), headers(token)),
+                new HttpEntity<>(opportunityBody(title, "HACKATHON", deadlineInDays(30), "java"), headers(token)),
                 (Class<Map<String, Object>>) (Class<?>) Map.class);
     }
 
