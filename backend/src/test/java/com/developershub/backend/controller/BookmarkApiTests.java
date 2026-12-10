@@ -59,7 +59,7 @@ class BookmarkApiTests extends IntegrationTestBase {
     void addListAndRemoveBookmark() {
         String token = alice();
         Long id = createOpportunity(adminToken("admin@test.dev"),
-                opportunityBody("Bookmarkable", "HACKATHON", "2026-12-01T10:00:00", "Java"));
+                opportunityBody("Bookmarkable", "HACKATHON", deadlineInDays(30), "Java"));
 
         assertEquals(201, bookmark(token, id, HttpMethod.POST).getStatusCode().value());
 
@@ -92,9 +92,9 @@ class BookmarkApiTests extends IntegrationTestBase {
         String token = alice();
         String admin = adminToken("admin@test.dev");
         Long december = createOpportunity(admin,
-                opportunityBody("December Event", "HACKATHON", "2027-12-20T10:00:00"));
+                opportunityBody("December Event", "HACKATHON", deadlineInDays(60)));
         Long june = createOpportunity(admin,
-                opportunityBody("June Event", "INTERNSHIP", "2027-06-15T10:00:00"));
+                opportunityBody("June Event", "INTERNSHIP", deadlineInDays(30)));
         Long noDeadline = createOpportunity(admin,
                 opportunityBody("No Deadline", "PROGRAM", null));
 

@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -88,6 +89,21 @@ public abstract class IntegrationTestBase {
             throw new IllegalStateException("Login failed for " + email + ": " + response.getStatusCode());
         }
         return extractToken(response);
+    }
+
+    /**
+     * A deadline a fixed number of days from now, formatted the way the API
+     * expects it.
+     *
+     * <p>Tests must never hardcode a calendar date here. The public listing
+     * hides opportunities whose deadline has passed (issue #34), so a fixed
+     * date silently turns an "open" opportunity into an expired one on the day
+     * it goes by and breaks the suite for reasons that have nothing to do with
+     * the code under test. Deriving the date from the clock keeps every
+     * fixture open for as long as the suite exists.
+     */
+    protected static String deadlineInDays(int days) {
+        return LocalDateTime.now().plusDays(days).withSecond(0).withNano(0).toString();
     }
 
     protected Map<String, Object> opportunityBody(String title, String type, String deadline, String... tags) {

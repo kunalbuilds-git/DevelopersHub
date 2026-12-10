@@ -62,7 +62,7 @@ class OpportunityApiTests extends IntegrationTestBase {
     @Test
     void adminCanCreateAndItIsListed() {
         ResponseEntity<Map<String, Object>> response =
-                create(opportunityBody("Spring Boot Hackathon", "HACKATHON", "2026-12-01T10:00:00", "Java"), admin());
+                create(opportunityBody("Spring Boot Hackathon", "HACKATHON", deadlineInDays(30), "Java"), admin());
 
         assertEquals(201, response.getStatusCode().value());
         assertEquals("Spring Boot Hackathon", response.getBody().get("title"));
@@ -100,9 +100,9 @@ class OpportunityApiTests extends IntegrationTestBase {
 
     @Test
     void filtersByTypeTagAndKeywordCaseInsensitively() {
-        create(opportunityBody("Spring Boot Hackathon", "HACKATHON", "2026-12-01T10:00:00", "Java"), admin());
-        create(opportunityBody("Backend Internship", "INTERNSHIP", "2027-11-01T10:00:00", "Java", "Remote"), admin());
-        create(opportunityBody("Docs Sprint", "OPEN_SOURCE", "2027-10-01T10:00:00", "Docs"), admin());
+        create(opportunityBody("Spring Boot Hackathon", "HACKATHON", deadlineInDays(30), "Java"), admin());
+        create(opportunityBody("Backend Internship", "INTERNSHIP", deadlineInDays(60), "Java", "Remote"), admin());
+        create(opportunityBody("Docs Sprint", "OPEN_SOURCE", deadlineInDays(90), "Docs"), admin());
 
         assertEquals(1, content(list("?type=HACKATHON")).size());
         assertEquals(2, content(list("?tag=java")).size());
@@ -113,7 +113,7 @@ class OpportunityApiTests extends IntegrationTestBase {
 
     @Test
     void filtersByLevelAndAcceptsEventType() {
-        Map<String, Object> beginnerEvent = opportunityBody("Campus AI Day", "EVENT", "2026-12-01T10:00:00", "ai");
+        Map<String, Object> beginnerEvent = opportunityBody("Campus AI Day", "EVENT", deadlineInDays(30), "ai");
         beginnerEvent.put("level", "BEGINNER");
         createOpportunity(admin(), beginnerEvent);
 
@@ -175,9 +175,9 @@ class OpportunityApiTests extends IntegrationTestBase {
     @Test
     void updateReplacesFieldsAndTags() {
         Long id = createOpportunity(admin(),
-                opportunityBody("Original Title", "PROGRAM", "2026-12-01T10:00:00", "Old"));
+                opportunityBody("Original Title", "PROGRAM", deadlineInDays(30), "Old"));
 
-        Map<String, Object> updated = opportunityBody("Updated Title", "INTERNSHIP", "2027-01-15T09:00:00", "New");
+        Map<String, Object> updated = opportunityBody("Updated Title", "INTERNSHIP", deadlineInDays(45), "New");
         ResponseEntity<Map<String, Object>> response = rest.exchange(
                 "/api/opportunities/" + id,
                 HttpMethod.PUT,
