@@ -5,14 +5,14 @@
 A developer-focused platform for discovering resources, projects, tools, and opportunities, all in one place.
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?logo=springboot&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F?logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Flyway](https://img.shields.io/badge/Flyway-12-CC0200?logo=flyway&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![CI](https://github.com/kunalbuilds-git/DevelopersHub/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[About](#about) | [Features](#features) | [Architecture](#architecture) | [Tech Stack](#tech-stack) | [Local development](#local-development) | [Tests](#tests) | [CI/CD](#cicd) | [API](#api-overview) | [Errors](#errors) | [Example](#example) | [Web frontend](#web-frontend)
+[About](#about) | [Features](#features) | [Architecture](#architecture) | [Tech Stack](#tech-stack) | [Local development](#local-development) | [Tests](#tests) | [CI/CD](#cicd) | [API](#api-overview) | [Errors](#errors) | [Example](#example) | [Web frontend](#web-frontend) | [Contributing](#contributing)
 
 </div>
 
@@ -85,7 +85,7 @@ A layered Spring Boot backend (**Controller → Service → Repository**) with d
 | Layer | Technology |
 |---|---|
 | Language | Java 21 |
-| Framework | Spring Boot 4.1.1 |
+| Framework | Spring Boot 4.2.0 |
 | Data access | Spring Data JPA (Hibernate) |
 | Auth | Spring Security + JJWT |
 | Database | PostgreSQL 16 |
@@ -100,6 +100,24 @@ A layered Spring Boot backend (**Controller → Service → Repository**) with d
 
 ## Local development
 
+### Prerequisites
+
+| Tool | Version needed | Notes |
+|---|---|---|
+| [Docker](https://docs.docker.com/get-docker/) + Compose | Any recent version | Runs PostgreSQL, and optionally the API and web images |
+| [JDK](https://adoptium.net/) | **21 or newer** | The build enforces this. `./mvnw` downloads Maven for you, so you do not need Maven installed |
+| [Node.js](https://nodejs.org/) | **20.19+ or 22.12+** | Required by Vite 8 |
+
+Check what you have:
+
+```bash
+java -version
+node --version
+docker --version
+```
+
+### Run the whole stack
+
 The whole stack runs with one command:
 
 ```bash
@@ -108,8 +126,9 @@ docker compose up --build
 
 That builds the API image, starts PostgreSQL, waits for the database to become
 healthy, and starts the API on `http://localhost:8080`. It also builds the
-frontend and serves it through nginx on `http://localhost:3000`, with `/api`
-proxied to the API so the browser only ever talks to one origin.
+frontend and serves it through nginx on `http://localhost:3000` (and on
+`http://localhost:80`), with `/api` proxied to the API so the browser only ever
+talks to one origin.
 Configuration comes from the environment — copy `.env.example` to `.env` and
 adjust it (`.env` is git-ignored; no secrets are committed).
 
@@ -118,9 +137,13 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Prefer running the API on your own JDK while developing? Start only the database:
+On PowerShell, use `Copy-Item .env.example .env` instead of `cp`.
+
+Prefer running the API on your own JDK while developing? Stop the API container
+first so it does not hold port 8080, then start only the database:
 
 ```bash
+docker compose stop api web
 docker compose up -d db
 cd backend
 ./mvnw spring-boot:run
@@ -176,7 +199,9 @@ docker compose up -d db
 ./mvnw verify
 ```
 
-Integration tests run against a dedicated `developershub_test` database, which is created automatically, so local development data is never touched. That tier covers authentication, role-based access, opportunity CRUD and filtering, bookmarks, JWT handling, health and OpenAPI endpoints, expiry filtering, and per-user submission isolation.
+Integration tests run against a dedicated `developershub_test` database, which is created automatically, so local development data is never touched. They connect to PostgreSQL on `localhost:5432` as `devuser` / `devpass` — the same credentials the compose database uses — so start it with `docker compose up -d db` and leave the defaults alone.
+
+That tier covers authentication, role-based access, opportunity CRUD and filtering, bookmarks, JWT handling, health and OpenAPI endpoints, expiry filtering, and per-user submission isolation.
 
 The unit tier covers the service layer (registration, login, refresh rotation, admin bootstrap, bookmark rules, opportunity status transitions), the security layer (token signing and parsing, the sliding-window rate limiter), request validation, error mapping, and the response DTOs.
 
@@ -407,12 +432,13 @@ Anything else redirects to `/browse`. Signed-out visitors who open a guarded pag
 
 ```bash
 # 1. Start the backend on http://localhost:8080
+docker compose stop api web
 docker compose up -d db
 cd backend && ./mvnw spring-boot:run
 
 # 2. Start the frontend dev server (in a second terminal)
 cd frontend
-npm install
+npm ci
 npm run dev
 # open http://localhost:5173
 ```
@@ -420,3 +446,31 @@ npm run dev
 The Vite dev server proxies `/api` requests to the backend on port 8080, so no CORS setup is needed for local development. For other setups, set `CORS_ALLOWED_ORIGINS` on the backend.
 
 `npm run build` produces a production bundle in `frontend/dist`. CI builds the frontend on every pull request.
+
+Use `npm ci` rather than `npm install` — it installs exactly the versions in
+`package-lock.json`, which is what CI does, so your machine matches the build.
+
+The dev server binds to `localhost` (IPv6). If `http://127.0.0.1:5173` does not
+connect, use `http://localhost:5173` instead.
+
+Before you push a frontend change, run the same checks CI runs:
+
+```bash
+cd frontend
+npm run lint -- --max-warnings 0   # warnings are errors here
+npm test
+npm run build
+```
+
+---
+
+## Contributing
+
+New to the project, or ready to pick something up? Start with
+**[CONTRIBUTING.md](CONTRIBUTING.md)** — it covers how to claim an issue, how to
+name a branch, the commit format, and what a pull request needs before it can
+be merged.
+
+When you open an issue, the **Bug report** and **Feature request** templates
+give you the right fields to fill in, so the next person can act on it without
+asking you five follow-up questions.
