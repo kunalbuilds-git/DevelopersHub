@@ -8,15 +8,16 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      spring-boot:
+      # Every minor and patch upgrade in one pull request.
+      # Major upgrades are left out on purpose, so they still arrive as their
+      # own pull request and get looked at on their own.
+      maven-dependencies:
+        applies-to: version-updates
         patterns:
-          - "org.springframework.boot"
-          - "org.springframework"
-      test:
-        patterns:
-          - "org.junit*"
-          - "org.mockito"
-          - "org.assertj"
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   # npm dependencies of the frontend.
   - package-ecosystem: npm
@@ -25,29 +26,57 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      react:
+      # Every minor and patch upgrade in one pull request.
+      # Major upgrades are left out on purpose, so they still arrive as their
+      # own pull request and get looked at on their own.
+      npm-dependencies:
+        applies-to: version-updates
         patterns:
-          - "react"
-          - "react-dom"
-          - "react-router-dom"
-      testing:
-        patterns:
-          - "vitest"
-          - "@vitest/*"
-          - "@testing-library/*"
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   # The container images the pipeline builds and publishes.
   - package-ecosystem: docker
     directory: /backend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      docker-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      docker-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   # The GitHub Actions used by the workflows.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
