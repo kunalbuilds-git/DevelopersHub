@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -34,6 +35,18 @@ import java.util.Locale;
 public class OpportunityController {
 
     private static final int MAX_PAGE_SIZE = 50;
+
+    /**
+     * The default order for every opportunity listing: soonest deadline first,
+     * opportunities with no deadline at the end.
+     *
+     * <p>The id tie-breaker matters for pagination. Without it, two
+     * opportunities sharing a deadline (or both missing one) have no defined
+     * order between them, so one can show up on two pages, or on none.
+     */
+    private static final Sort DEADLINE_SORT = Sort.by(
+            Sort.Order.asc("deadline").nullsLast(),
+            Sort.Order.asc("id"));
 
     private final OpportunityService service;
     private final UserRepository userRepository;
@@ -165,7 +178,7 @@ public class OpportunityController {
     }
 
     private PageRequest pageRequest(int page, int size) {
-        return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), DEADLINE_SORT);
     }
 
     private OpportunityStatus parseStatus(String status) {
