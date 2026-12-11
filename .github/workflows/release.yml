@@ -50,6 +50,27 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      # Same wrapper cache as the CI jobs - see the comment in ci.yml. A failed
+      # release should never be caused by a flaky download.
+      - name: Cache the Maven wrapper distribution
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      # Same wrapper warm-up as the CI jobs - see the comment in ci.yml.
+      - name: Warm the Maven wrapper
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw -v; then
+              exit 0
+            fi
+            echo "Maven wrapper download failed (attempt $attempt of 3); retrying in 5s"
+            sleep 5
+          done
+          echo "::error::Could not download Maven after 3 attempts"
+          exit 1
+
       - name: Run the full verify (unit + integration + coverage gate)
         run: ./mvnw -B --no-transfer-progress verify
 

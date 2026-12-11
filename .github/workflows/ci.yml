@@ -43,6 +43,33 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      # setup-java's Maven cache only covers ~/.m2/repository. The Maven
+      # distribution itself lives in ~/.m2/wrapper and was downloaded from
+      # Maven Central on every single run, with no retry - one flaky network
+      # response failed the whole job. Cache it so it is fetched once.
+      # The key follows maven-wrapper.properties, so pinning a different Maven
+      # version invalidates the cache automatically.
+      - name: Cache the Maven wrapper distribution
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      # On a cache miss the wrapper still downloads Maven, so give that one
+      # download a few tries instead of failing the job on the first attempt.
+      # ./mvnw -v only resolves the wrapper, it does not build anything.
+      - name: Warm the Maven wrapper
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw -v; then
+              exit 0
+            fi
+            echo "Maven wrapper download failed (attempt $attempt of 3); retrying in 5s"
+            sleep 5
+          done
+          echo "::error::Could not download Maven after 3 attempts"
+          exit 1
+
       - name: Run unit tests
         run: ./mvnw $MAVEN_ARGS test
 
@@ -92,6 +119,26 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
+
+      # Same wrapper cache as the unit job - see the comment there.
+      - name: Cache the Maven wrapper distribution
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      # Same wrapper warm-up as the unit job - see the comment there.
+      - name: Warm the Maven wrapper
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw -v; then
+              exit 0
+            fi
+            echo "Maven wrapper download failed (attempt $attempt of 3); retrying in 5s"
+            sleep 5
+          done
+          echo "::error::Could not download Maven after 3 attempts"
+          exit 1
 
       - name: Run the full verify (unit + integration + coverage gate)
         run: ./mvnw $MAVEN_ARGS verify
