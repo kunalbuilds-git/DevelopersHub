@@ -58,7 +58,8 @@ public class OpportunityService {
     }
 
     /**
-     * A user's own submissions, newest first. Never exposes anyone else's.
+     * A user's own submissions, soonest deadline first. Never exposes anyone
+     * else's.
      */
     public Page<Opportunity> findMySubmissions(User user, OpportunityStatus status, Pageable pageable) {
         Specification<Opportunity> spec = Specification
