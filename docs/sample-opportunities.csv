@@ -1,0 +1,4 @@
+title,organization,type,level,deadline,link,tags,description
+EXAMPLE ONLY - Delete Me Hackathon,EXAMPLE ONLY - Fake Organizer,HACKATHON,BEGINNER,2027-01-31T18:00:00,https://example.com/EXAMPLE-ONLY-hackathon,example;fake,EXAMPLE ONLY - this row is fake. It exists to show the importer's format. Delete it before importing real opportunities.
+EXAMPLE ONLY - Fake Internship,EXAMPLE ONLY - Fake Company,INTERNSHIP,INTERMEDIATE,2027-02-28,https://example.com/EXAMPLE-ONLY-internship,example;fake,EXAMPLE ONLY - this row is fake. It shows a date without a time and tags separated by semicolons.
+EXAMPLE ONLY - Fake Open Source Sprint,EXAMPLE ONLY - Fake Community,OPEN_SOURCE,ADVANCED,,https://example.com/EXAMPLE-ONLY-sprint,example;fake,EXAMPLE ONLY - this row is fake. It shows an optional deadline that is left empty.
