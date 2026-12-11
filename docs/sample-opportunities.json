@@ -1,0 +1,31 @@
+[
+  {
+    "title": "EXAMPLE ONLY - Delete Me Hackathon",
+    "organization": "EXAMPLE ONLY - Fake Organizer",
+    "type": "HACKATHON",
+    "level": "BEGINNER",
+    "deadline": "2027-01-31T18:00:00",
+    "link": "https://example.com/EXAMPLE-ONLY-hackathon",
+    "tags": ["example", "fake"],
+    "description": "EXAMPLE ONLY - this row is fake. It exists to show the importer's format. Delete it before importing real opportunities."
+  },
+  {
+    "title": "EXAMPLE ONLY - Fake Internship",
+    "organization": "EXAMPLE ONLY - Fake Company",
+    "type": "INTERNSHIP",
+    "level": "INTERMEDIATE",
+    "deadline": "2027-02-28",
+    "link": "https://example.com/EXAMPLE-ONLY-internship",
+    "tags": "example;fake",
+    "description": "EXAMPLE ONLY - this row is fake. It shows a date without a time and tags written as a string instead of a list."
+  },
+  {
+    "title": "EXAMPLE ONLY - Fake Open Source Sprint",
+    "organization": "EXAMPLE ONLY - Fake Community",
+    "type": "OPEN_SOURCE",
+    "level": "ADVANCED",
+    "link": "https://example.com/EXAMPLE-ONLY-sprint",
+    "tags": ["example", "fake"],
+    "description": "EXAMPLE ONLY - this row is fake. It shows an optional deadline that is left out."
+  }
+]

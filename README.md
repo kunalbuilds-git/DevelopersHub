@@ -276,6 +276,66 @@ Dependabot watches the Maven, npm, Docker, and GitHub Actions dependencies and o
 | `GET` | `/submissions/mine` | Logged-in user. Only your own submissions, optional `?status=` filter |
 | `POST` | `/submissions/{id}/approve` | Admin |
 | `POST` | `/submissions/{id}/reject` | Admin |
+| `POST` | `/import` | Admin. Bulk-imports opportunities from a CSV or JSON file |
+
+### Bulk import
+
+Admins can load many opportunities at once instead of creating them one by one:
+
+```bash
+curl -X POST http://localhost:8080/api/opportunities/import \
+  -H "Authorization: Bearer <admin-token>" \
+  -F "file=@opportunities.csv"
+```
+
+The file may be CSV or JSON — the format is taken from the file name, or worked
+out from the content. A CSV needs a header row; a JSON file needs an array of
+objects with the same keys.
+
+| Column | Required | Notes |
+|---|---|---|
+| `title` | yes | |
+| `organization` | yes | |
+| `type` | yes | `HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT` |
+| `level` | no | `ANY`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`. Defaults to `ANY` |
+| `deadline` | no | `2027-01-31T18:00:00`, or just `2027-01-31` |
+| `link` | no | The application URL. `url` is accepted as an alias |
+| `tags` | no | Separated by `;` or `,`. In a CSV, quote the field if you use commas |
+| `description` | no | |
+
+Column names are matched without regard to case. Imported opportunities are
+curated by an admin, so they are **approved** straight away, exactly like the
+ones created through the admin form.
+
+Every row is checked on its own. A row that cannot be stored — a missing
+title, an unknown type, a deadline that is not a date, or one that duplicates an
+existing opportunity — is skipped and listed in the reply. The rest of the file
+is still imported, and one bad row never stops the whole file.
+
+```json
+{
+  "total": 3,
+  "imported": 2,
+  "skipped": 1,
+  "results": [
+    { "status": "IMPORTED", "row": 1, "title": "Summer Hackathon", "id": 42, "reason": null },
+    { "status": "SKIPPED",  "row": 2, "title": "Broken One", "id": null,
+      "reason": "unknown type 'HACKATONN'. Allowed: HACKATHON, INTERNSHIP, PROGRAM, OPEN_SOURCE, EVENT" }
+  ]
+}
+```
+
+Two rows are treated as the same opportunity when they have the same title,
+organisation and deadline. Title and organisation are compared without regard
+to case; the deadline must match exactly, and a row with no deadline only
+matches another row with no deadline.
+
+A sample file with three clearly fake rows is in
+[`docs/sample-opportunities.csv`](docs/sample-opportunities.csv), and the same
+three rows in JSON are in
+[`docs/sample-opportunities.json`](docs/sample-opportunities.json). Both are
+labelled **EXAMPLE ONLY** — copy one, replace the rows with real ones, and
+delete anything you did not mean to import.
 
 ### Auth: `/api/auth`
 
