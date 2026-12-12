@@ -109,7 +109,7 @@ jobs:
 
       - name: Compute the API image tags
         id: meta-api
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}-api
           tags: |
@@ -120,7 +120,7 @@ jobs:
 
       - name: Compute the web image tags
         id: meta-web
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}-web
           tags: |
