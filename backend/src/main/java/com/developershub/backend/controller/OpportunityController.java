@@ -1,5 +1,6 @@
 package com.developershub.backend.controller;
 
+import com.developershub.backend.dto.ImportReport;
 import com.developershub.backend.dto.OpportunityRequest;
 import com.developershub.backend.dto.OpportunityResponse;
 import com.developershub.backend.dto.PageResponse;
@@ -8,6 +9,7 @@ import com.developershub.backend.entity.OpportunityStatus;
 import com.developershub.backend.entity.OpportunityType;
 import com.developershub.backend.entity.User;
 import com.developershub.backend.repository.UserRepository;
+import com.developershub.backend.service.OpportunityImportService;
 import com.developershub.backend.service.OpportunityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,9 +24,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
@@ -50,11 +54,15 @@ public class OpportunityController {
 
     private final OpportunityService service;
     private final UserRepository userRepository;
+    private final OpportunityImportService importService;
 
     @Autowired
-    public OpportunityController(OpportunityService service, UserRepository userRepository) {
+    public OpportunityController(OpportunityService service,
+                                 UserRepository userRepository,
+                                 OpportunityImportService importService) {
         this.service = service;
         this.userRepository = userRepository;
+        this.importService = importService;
     }
 
     /** Public, curated listing - only APPROVED opportunities are returned. */
@@ -110,6 +118,26 @@ public class OpportunityController {
     @Operation(summary = "Delete an opportunity", description = "Admin only.")
     public void delete(@PathVariable Long id) {
         service.delete(id);
+    }
+
+    /**
+     * Bulk-imports opportunities from a CSV or JSON file.
+     *
+     * <p>Rows that cannot be stored are skipped and reported; the rest of the
+     * file is still imported.
+     */
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Import opportunities from a file", description = "Admin only. "
+            + "Accepts a CSV or JSON file with the columns title, organization, type, level, "
+            + "deadline, link, tags and description. Rows that fail validation, and rows that "
+            + "duplicate an existing opportunity, are skipped and listed in the report.")
+    public ImportReport importOpportunities(@RequestParam("file") MultipartFile file) {
+        try {
+            return importService.importFile(file);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
     }
 
     /** Any logged-in user can submit an opportunity; it stays hidden until reviewed. */
