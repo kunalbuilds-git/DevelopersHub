@@ -9,6 +9,8 @@ import com.developershub.backend.entity.OpportunityType;
 import com.developershub.backend.repository.OpportunityRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.JsonParser;
@@ -42,6 +44,8 @@ import java.util.Set;
 @Service
 public class OpportunityImportService {
 
+    private static final Logger log = LoggerFactory.getLogger(OpportunityImportService.class);
+
     /** The columns a file may contain. The first three are required. */
     private static final List<String> KNOWN_COLUMNS =
             List.of("title", "organization", "type", "level", "deadline", "link", "tags", "description");
@@ -74,9 +78,9 @@ public class OpportunityImportService {
             throw new IllegalArgumentException("The uploaded file is empty.");
         }
 
-        List<RawRow> rows;
+        ParsedRows parsed;
         try (InputStream in = file.getInputStream()) {
-            rows = isJson(file.getOriginalFilename(), in)
+            parsed = isJson(file.getOriginalFilename(), in)
                     ? readJson(in)
                     : readCsv(in);
         } catch (IllegalArgumentException e) {
@@ -85,8 +89,9 @@ public class OpportunityImportService {
             throw new IllegalArgumentException("Could not read the file: " + e.getMessage(), e);
         }
 
-        ImportReport report = new ImportReport(rows.size());
-        for (RawRow row : rows) {
+        ImportReport report = new ImportReport(parsed.rows().size());
+        report.setFileError(parsed.fileError());
+        for (RawRow row : parsed.rows()) {
             report.add(importRow(row));
         }
         return report;
@@ -113,17 +118,21 @@ public class OpportunityImportService {
         }
 
         Opportunity opportunity = request.toOpportunity();
-        if (alreadyExists(opportunity)) {
-            return ImportResult.skipped(row.number(), title,
-                    "An opportunity with the same title, organisation and deadline already exists.");
-        }
-
         try {
+            if (alreadyExists(opportunity)) {
+                return ImportResult.skipped(row.number(), title,
+                        "An opportunity with the same title, organisation and deadline already exists.");
+            }
+
             // create() is the admin path, so imported rows are approved at once.
             Opportunity saved = opportunityService.create(opportunity, request.getTags());
             return ImportResult.imported(row.number(), saved.getTitle(), saved.getId());
         } catch (RuntimeException e) {
-            return ImportResult.skipped(row.number(), title, "Could not save the row: " + e.getMessage());
+            // The exception can carry SQL, table and constraint names, so it is
+            // logged rather than sent to the caller.
+            log.warn("Could not import row {} ({}): {}", row.number(), title, e.toString());
+            return ImportResult.skipped(row.number(), title,
+                    "Could not save the row. The details are in the server log.");
         }
     }
 
@@ -229,9 +238,10 @@ public class OpportunityImportService {
 
     // ---------------------------------------------------------------- CSV
 
-    private List<RawRow> readCsv(InputStream in) throws Exception {
+    private ParsedRows readCsv(InputStream in) throws Exception {
         List<RawRow> rows = new ArrayList<>();
         List<String> header = null;
+        String fileError = null;
 
         try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
              JsonParser parser = csvMapper.createParser(reader)) {
@@ -283,9 +293,11 @@ public class OpportunityImportService {
             throw e;
         } catch (Exception e) {
             // A broken record (an unterminated quote, for example) stops the
-            // parser. Keep the rows read so far and say what went wrong.
-            rows.add(new RawRow(rows.size() + 1, Map.of(),
-                    "The file could not be read past this row: " + rootMessage(e)));
+            // parser. Keep the rows read so far, and say in the report that
+            // the file itself could not be read past this point.
+            fileError = "The file could not be read past row " + (rows.size() + 1)
+                    + ": " + rootMessage(e);
+            rows.add(new RawRow(rows.size() + 1, Map.of(), fileError));
         }
 
         if (header == null) {
@@ -294,7 +306,7 @@ public class OpportunityImportService {
         if (rows.isEmpty()) {
             throw new IllegalArgumentException("The file has a header row but no data rows.");
         }
-        return rows;
+        return new ParsedRows(rows, fileError);
     }
 
     /** Rejects a file that is missing the columns every row needs. */
@@ -313,15 +325,31 @@ public class OpportunityImportService {
         }
     }
 
+    /**
+     * Reads the header row.
+     *
+     * <p>The header is kept one cell for one column, so a value can never be
+     * read into the wrong column. A header with an unnamed column or with the
+     * same name twice is rejected: both would shift or overwrite the values
+     * of every row without saying so.
+     */
     private List<String> normaliseHeader(List<String> fields) {
         List<String> header = new ArrayList<>();
-        for (String field : fields) {
-            String name = field == null ? "" : field.trim().toLowerCase(Locale.ROOT);
+        Set<String> seen = new LinkedHashSet<>();
+        for (int i = 0; i < fields.size(); i++) {
+            String name = fields.get(i) == null ? "" : fields.get(i).trim().toLowerCase(Locale.ROOT);
             if (name.isEmpty()) {
-                continue;
+                throw new IllegalArgumentException(
+                        "The header row has an empty column name at position " + (i + 1) + ". "
+                                + "Give every column a name, or remove the column.");
             }
             if (name.equals("url")) {
                 name = "link"; // the entity calls this field url
+            }
+            if (!seen.add(name)) {
+                throw new IllegalArgumentException(
+                        "The header row has the column '" + name + "' more than once. "
+                                + "Every column needs a different name.");
             }
             header.add(name);
         }
@@ -330,7 +358,7 @@ public class OpportunityImportService {
 
     // --------------------------------------------------------------- JSON
 
-    private List<RawRow> readJson(InputStream in) throws Exception {
+    private ParsedRows readJson(InputStream in) throws Exception {
         JsonNode root = jsonMapper.readTree(in);
         if (root == null || root.isNull()) {
             throw new IllegalArgumentException("The JSON file is empty.");
@@ -360,7 +388,7 @@ public class OpportunityImportService {
         if (rows.isEmpty()) {
             throw new IllegalArgumentException("The file has no rows to import.");
         }
-        return rows;
+        return new ParsedRows(rows, null);
     }
 
     /** Turns a JSON value into text. Arrays become a comma separated list. */
@@ -425,5 +453,12 @@ public class OpportunityImportService {
 
     /** One row of the file: its number, its values, and why it cannot be read. */
     private record RawRow(int number, Map<String, String> values, String error) {
+    }
+
+    /**
+     * The rows read from a file, plus a file-level error when the file itself
+     * was broken part way through.
+     */
+    private record ParsedRows(List<RawRow> rows, String fileError) {
     }
 }

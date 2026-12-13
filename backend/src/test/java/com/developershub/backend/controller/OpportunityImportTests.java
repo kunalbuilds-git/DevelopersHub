@@ -17,9 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -234,6 +236,92 @@ class OpportunityImportTests extends IntegrationTestBase {
                 + "Nope,Nope Org,HACKATHON,BEGINNER,2027-01-01T10:00:00,https://example.com/n,,no\n", null);
 
         assertEquals(401, response.getStatusCode().value());
+    }
+
+    @Test
+    void aBrokenCsvKeepsTheRowsReadBeforeTheBreakAndReportsAFileError() {
+        // The third row has an unterminated quote, which stops the parser.
+        String broken = HEADER
+                + "First Good,First Org,HACKATHON,BEGINNER,2027-01-01T10:00:00,https://example.com/1,,ok\n"
+                + "Second Good,Second Org,PROGRAM,ANY,2027-02-01T10:00:00,https://example.com/2,,ok\n"
+                + "\"Third Broken,Third Org,EVENT,ANY,2027-03-01T10:00:00,https://example.com/3,,ok\n";
+
+        ResponseEntity<Map<String, Object>> response = upload("broken.csv", broken, admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        Map<String, Object> body = response.getBody();
+
+        // The rows that were read before the break are still imported.
+        assertEquals(2, ((Number) body.get("imported")).intValue());
+        assertEquals(2, listContent(null).size(), "both good rows must be stored");
+
+        // The file itself is reported as broken, with the row it broke on.
+        String fileError = (String) body.get("fileError");
+        assertNotNull(fileError, "a broken file must set fileError");
+        assertTrue(fileError.contains("row 3"), fileError);
+
+        // And the broken row is listed as skipped, so it is easy to find.
+        assertEquals("SKIPPED", statusOf(body, 3));
+        assertTrue(reasonOf(body, 3).contains("could not be read"), reasonOf(body, 3));
+    }
+
+    @Test
+    void aHeaderWithTheSameColumnTwiceIsRejected() {
+        // Two columns called "type" would leave one value silently overwriting
+        // the other, so the file is refused instead.
+        ResponseEntity<Map<String, Object>> response = upload("duplicate.csv",
+                "title,organization,type,type\n"
+                        + "Row One,Org,HACKATHON,EVENT\n", admin);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals(0, listContent(null).size());
+    }
+
+    @Test
+    void aHeaderWithAnEmptyColumnIsRejected() {
+        ResponseEntity<Map<String, Object>> response = upload("empty-column.csv",
+                "title,organization,,type\n"
+                        + "Row One,Org,HACKATHON,PROGRAM\n", admin);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals(0, listContent(null).size());
+    }
+
+    @Test
+    void anEmptyHeaderColumnCannotShiftTheValuesOfARow() {
+        // The blank third column used to be dropped, which moved every later
+        // value one column to the left: the row imported with the type read
+        // from the blank column and the level read from the type column.
+        ResponseEntity<Map<String, Object>> response = upload("shift.csv",
+                "title,organization,,type,level\n"
+                        + "Row One,Org,HACKATHON,PROGRAM,BEGINNER\n", admin);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals(0, listContent(null).size(),
+                "no row may be stored when the header cannot be mapped safely");
+    }
+
+    @Test
+    void aRowThatCannotBeSavedIsReportedWithoutInternalDetails() {
+        // A NUL byte passes validation but PostgreSQL refuses to store it, so
+        // the row fails while it is being saved.
+        String row = "Bad\0Title,Bad Org,HACKATHON,BEGINNER,2027-01-01T10:00:00,https://example.com/b,,bad\n";
+
+        ResponseEntity<Map<String, Object>> response = upload("nul.csv", HEADER + row, admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        Map<String, Object> body = response.getBody();
+        assertEquals(0, ((Number) body.get("imported")).intValue());
+        assertEquals(1, ((Number) body.get("skipped")).intValue());
+
+        String reason = reasonOf(body, 1);
+        assertNotNull(reason);
+        // The reason must not carry database or implementation details.
+        assertTrue(reason.contains("Could not save the row"), reason);
+        assertFalse(reason.toLowerCase(Locale.ROOT).contains("sql"), reason);
+        assertFalse(reason.toLowerCase(Locale.ROOT).contains("opportunity"), reason);
+        assertFalse(reason.toLowerCase(Locale.ROOT).contains("constraint"), reason);
+        assertFalse(reason.toLowerCase(Locale.ROOT).contains("exception"), reason);
     }
 
     @Test

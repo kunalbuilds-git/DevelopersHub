@@ -303,9 +303,12 @@ objects with the same keys.
 | `tags` | no | Separated by `;` or `,`. In a CSV, quote the field if you use commas |
 | `description` | no | |
 
-Column names are matched without regard to case. Imported opportunities are
-curated by an admin, so they are **approved** straight away, exactly like the
-ones created through the admin form.
+Column names are matched without regard to case. Every column needs a name,
+and no name can be used twice - a header that breaks either rule is refused,
+because it would otherwise read the values of a row into the wrong columns.
+
+Imported opportunities are curated by an admin, so they are **approved** straight
+away, exactly like the ones created through the admin form.
 
 Every row is checked on its own. A row that cannot be stored — a missing
 title, an unknown type, a deadline that is not a date, or one that duplicates an
