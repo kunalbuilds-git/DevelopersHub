@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 export default function Pagination({ page, totalPages, totalElements, onPage }) {
   if (!totalPages || totalPages <= 1) {
     return totalElements != null ? (
-      <p className="text-center text-sm text-slate-500">
+      <p className="mt-7 text-center text-sm text-slate-500">
         {totalElements} {totalElements === 1 ? 'opportunity' : 'opportunities'}
       </p>
     ) : null
