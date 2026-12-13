@@ -87,9 +87,9 @@ export default function BrowsePage() {
   return (
     <section>
       {/* Compact heading — the landing page does the hero job now */}
-      <div className="pt-10">
+      <div className="pt-10 pb-8">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Browse opportunities</h1>
-        <p className="mt-1 text-sm text-ink2">
+        <p className="mt-4 text-sm text-ink2">
           Hackathons, internships, programs and events — one searchable place.
         </p>
       </div>
