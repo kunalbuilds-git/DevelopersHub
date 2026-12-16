@@ -9,6 +9,8 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - developershub
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U devuser -d developershub"]
       interval: 5s
@@ -35,8 +37,16 @@ services:
       RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-10}
       RATE_LIMIT_REGISTER_MAX: ${RATE_LIMIT_REGISTER_MAX:-5}
       RATE_LIMIT_BOOTSTRAP_MAX: ${RATE_LIMIT_BOOTSTRAP_MAX:-3}
+      # Only the nginx container may speak for a client through
+      # X-Forwarded-For, and it is trusted by its own address rather than by
+      # the whole subnet: the gateway address in that subnet belongs to the
+      # host, and a request that reaches the API directly from the host must
+      # not be able to choose its own rate-limit bucket.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-${DH_PROXY_ADDRESS:-192.168.240.10/32}}
     ports:
       - "8080:8080"
+    networks:
+      - developershub
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
       interval: 10s
@@ -57,6 +67,11 @@ services:
       # Also serve on the default HTTP port so http://localhost/ works out of
       # the box. The 3000 mapping stays for hosts where port 80 is taken.
       - "80:80"
+    networks:
+      developershub:
+        # A fixed address, so the API can trust exactly this one host and
+        # nothing else on the network.
+        ipv4_address: ${DH_PROXY_ADDRESS:-192.168.240.10}
     healthcheck:
       # "localhost" resolves to ::1 first inside the container, but nginx only
       # listens on IPv4, so the probe would get connection-refused against a
@@ -66,6 +81,16 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+
+networks:
+  # A fixed subnet, so the address range that is trusted to forward a client
+  # address is the same on every machine. Docker would otherwise pick one at
+  # random out of 172.17.0.0/12, which would mean trusting a much wider range.
+  developershub:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${DH_NETWORK_SUBNET:-192.168.240.0/24}
 
 volumes:
   pgdata:
