@@ -8,6 +8,7 @@ import com.developershub.backend.entity.RefreshToken;
 import com.developershub.backend.entity.User;
 import com.developershub.backend.repository.RefreshTokenRepository;
 import com.developershub.backend.repository.UserRepository;
+import com.developershub.backend.security.ClientIpResolver;
 import com.developershub.backend.security.JwtUtil;
 import com.developershub.backend.security.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,6 +44,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final RateLimiter rateLimiter;
+    private final ClientIpResolver clientIpResolver;
 
     private final long refreshTokenTtlDays;
     private final String adminSetupToken;
@@ -58,6 +60,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtUtil jwtUtil,
             RateLimiter rateLimiter,
+            ClientIpResolver clientIpResolver,
             @Value("${app.refresh-token.expiration-days:7}") long refreshTokenTtlDays,
             @Value("${app.admin.setup-token:}") String adminSetupToken,
             @Value("${app.rate-limit.login.max:10}") int loginMax,
@@ -69,6 +72,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.rateLimiter = rateLimiter;
+        this.clientIpResolver = clientIpResolver;
         this.refreshTokenTtlDays = refreshTokenTtlDays;
         this.adminSetupToken = adminSetupToken == null ? "" : adminSetupToken.trim();
         this.loginMax = loginMax;
@@ -79,7 +83,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(AuthRequest request, HttpServletRequest httpRequest) {
-        requireCapacity("register", clientIp(httpRequest), registerMax);
+        requireCapacity("register", clientIpResolver.resolve(httpRequest), registerMax);
 
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
@@ -95,7 +99,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(AuthRequest request, HttpServletRequest httpRequest) {
-        requireCapacity("login", clientIp(httpRequest), loginMax);
+        requireCapacity("login", clientIpResolver.resolve(httpRequest), loginMax);
 
         User user = userRepository.findByEmail(request.getEmail()).orElse(null);
 
@@ -135,7 +139,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse bootstrapAdmin(BootstrapRequest request, HttpServletRequest httpRequest) {
-        requireCapacity("bootstrap", clientIp(httpRequest), bootstrapMax);
+        requireCapacity("bootstrap", clientIpResolver.resolve(httpRequest), bootstrapMax);
 
         if (adminSetupToken.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -180,14 +184,6 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Too many " + action + " attempts. Try again shortly.");
         }
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private static String hash(String rawToken) {

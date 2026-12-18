@@ -169,9 +169,35 @@ The API listens on `http://localhost:8080`. Configuration is environment-driven,
 | `RATE_LIMIT_LOGIN_MAX` | `10` | Login attempts per IP per window. |
 | `RATE_LIMIT_REGISTER_MAX` | `5` | Registration attempts per IP per window. |
 | `RATE_LIMIT_BOOTSTRAP_MAX` | `3` | Bootstrap attempts per IP per window. |
+| `TRUSTED_PROXIES` | *(empty)* | CIDR ranges of reverse proxies whose `X-Forwarded-For` header may be used to identify the client. Empty means no proxy is trusted. |
 | `CORS_ALLOWED_ORIGINS` | *(empty)* | Comma-separated browser origins allowed to call the API. Empty disables CORS. |
 
 </details>
+
+#### How the API works out who a request came from
+
+The auth endpoints are rate limited per client IP. The API decides that IP from
+the address of the machine that opened the connection, which a client cannot
+forge. `X-Forwarded-For` is only read when that connecting address belongs to a
+proxy listed in `TRUSTED_PROXIES`; for such a proxy the forwarding chain is
+walked from right to left, skipping trusted proxies, and the first untrusted
+address is the client.
+
+That distinction matters because the API can be reached directly as well as
+through nginx. A request that arrives straight at the API ignores any
+`X-Forwarded-For` header it carries, so it cannot pick a fresh rate-limit
+bucket for every attempt.
+
+The compose stack creates its own network with a fixed subnet
+(`DH_NETWORK_SUBNET`, `192.168.240.0/24` by default) and gives the nginx
+container a fixed address on it (`DH_PROXY_ADDRESS`, `192.168.240.10`), so
+`TRUSTED_PROXIES` defaults to that one address and nothing else. The subnet as
+a whole is deliberately **not** trusted: the gateway address in it belongs to
+the host, and a request that reaches the API directly from the host must not be
+able to choose its own budget. Change `DH_NETWORK_SUBNET`, `DH_PROXY_ADDRESS`
+and `TRUSTED_PROXIES` together if you move the network. When you run the API on
+your own JDK, no proxy is in front of it and `TRUSTED_PROXIES` should stay
+empty.
 
 ### Health and API docs
 

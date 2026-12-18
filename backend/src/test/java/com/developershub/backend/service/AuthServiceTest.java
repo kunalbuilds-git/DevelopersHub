@@ -8,6 +8,7 @@ import com.developershub.backend.entity.RefreshToken;
 import com.developershub.backend.entity.User;
 import com.developershub.backend.repository.RefreshTokenRepository;
 import com.developershub.backend.repository.UserRepository;
+import com.developershub.backend.security.ClientIpResolver;
 import com.developershub.backend.security.JwtUtil;
 import com.developershub.backend.security.RateLimiter;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,8 +65,10 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        // No trusted proxies: the peer address decides the rate-limit key, which
+        // is the posture the API runs in unless a proxy range is configured.
         service = new AuthService(userRepository, refreshTokenRepository, passwordEncoder, jwtUtil,
-                rateLimiter, 7L, SETUP_TOKEN, 10, 5, 3, 60);
+                rateLimiter, new ClientIpResolver(""), 7L, SETUP_TOKEN, 10, 5, 3, 60);
     }
 
     @Test
@@ -265,7 +268,7 @@ class AuthServiceTest {
     @Test
     void bootstrapAdmin_withoutConfiguredSetupToken_throwsServiceUnavailable() {
         AuthService unconfigured = new AuthService(userRepository, refreshTokenRepository, passwordEncoder,
-                jwtUtil, rateLimiter, 7L, "   ", 10, 5, 3, 60);
+                jwtUtil, rateLimiter, new ClientIpResolver(""), 7L, "   ", 10, 5, 3, 60);
         when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
 
         assertThatThrownBy(() -> unconfigured.bootstrapAdmin(bootstrapRequest(EMAIL, SETUP_TOKEN), new MockHttpServletRequest()))
@@ -328,7 +331,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_usesTheFirstForwardedForEntryAsTheRateLimitKey() {
+    void register_ignoresTheForwardedForEntryWhenNoProxyIsTrusted() {
         when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(PASSWORD)).thenReturn(ENCODED);
@@ -339,7 +342,9 @@ class AuthServiceTest {
         request.setRemoteAddr("198.51.100.7");
         service.register(authRequest(EMAIL, PASSWORD), request);
 
-        verify(rateLimiter).tryAcquire(eq("register:203.0.113.5"), eq(5), eq(Duration.ofSeconds(60)));
+        // The peer is not a trusted proxy, so the header must not be able to
+        // choose the bucket: the peer address decides.
+        verify(rateLimiter).tryAcquire(eq("register:198.51.100.7"), eq(5), eq(Duration.ofSeconds(60)));
     }
 
     @Test
@@ -357,23 +362,73 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_usesADifferentRateLimitKeyPerClientIp() {
+    void register_usesTheSameRateLimitKeyForAClientThatForgesTheHeader() {
         when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(PASSWORD)).thenReturn(ENCODED);
         when(jwtUtil.generateToken(EMAIL, "USER")).thenReturn(ACCESS_TOKEN);
 
-        MockHttpServletRequest forwarded = new MockHttpServletRequest();
-        forwarded.addHeader("X-Forwarded-For", "203.0.113.5");
+        MockHttpServletRequest forged = new MockHttpServletRequest();
+        forged.addHeader("X-Forwarded-For", "203.0.113.5");
+        forged.setRemoteAddr("198.51.100.7");
         MockHttpServletRequest direct = new MockHttpServletRequest();
         direct.setRemoteAddr("198.51.100.7");
 
-        service.register(authRequest(EMAIL, PASSWORD), forwarded);
+        service.register(authRequest(EMAIL, PASSWORD), forged);
         service.register(authRequest(EMAIL, PASSWORD), direct);
 
+        // Both requests come from the same machine, so they share one budget
+        // even though one of them tried to claim a different address.
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(rateLimiter, times(2)).tryAcquire(keyCaptor.capture(), anyInt(), any());
-        assertThat(keyCaptor.getAllValues()).containsExactly("register:203.0.113.5", "register:198.51.100.7");
+        assertThat(keyCaptor.getAllValues()).containsExactly("register:198.51.100.7", "register:198.51.100.7");
+    }
+
+    @Test
+    void login_ignoresTheForwardedForEntryWhenNoProxyIsTrusted() {
+        when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(1L, ENCODED)));
+        when(passwordEncoder.matches(PASSWORD, ENCODED)).thenReturn(true);
+        when(jwtUtil.generateToken(EMAIL, "USER")).thenReturn(ACCESS_TOKEN);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "203.0.113.5");
+        request.setRemoteAddr("198.51.100.7");
+        service.login(authRequest(EMAIL, PASSWORD), request);
+
+        verify(rateLimiter).tryAcquire(eq("login:198.51.100.7"), eq(10), eq(Duration.ofSeconds(60)));
+    }
+
+    @Test
+    void login_usesTheForwardedAddressWhenThePeerIsATrustedProxy() {
+        AuthService proxied = new AuthService(userRepository, refreshTokenRepository, passwordEncoder,
+                jwtUtil, rateLimiter, new ClientIpResolver("192.168.240.0/24"), 7L, SETUP_TOKEN, 10, 5, 3, 60);
+        when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(1L, ENCODED)));
+        when(passwordEncoder.matches(PASSWORD, ENCODED)).thenReturn(true);
+        when(jwtUtil.generateToken(EMAIL, "USER")).thenReturn(ACCESS_TOKEN);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "203.0.113.5");
+        request.setRemoteAddr("192.168.240.7");
+        proxied.login(authRequest(EMAIL, PASSWORD), request);
+
+        verify(rateLimiter).tryAcquire(eq("login:203.0.113.5"), eq(10), eq(Duration.ofSeconds(60)));
+    }
+
+    @Test
+    void bootstrapAdmin_ignoresTheForwardedForEntryWhenNoProxyIsTrusted() {
+        when(rateLimiter.tryAcquire(anyString(), anyInt(), any())).thenReturn(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(1L, ENCODED)));
+        when(userRepository.countByRole("ADMIN")).thenReturn(0L);
+        when(jwtUtil.generateToken(EMAIL, "ADMIN")).thenReturn(ACCESS_TOKEN);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "203.0.113.5");
+        request.setRemoteAddr("198.51.100.7");
+        service.bootstrapAdmin(bootstrapRequest(EMAIL, SETUP_TOKEN), request);
+
+        verify(rateLimiter).tryAcquire(eq("bootstrap:198.51.100.7"), eq(3), eq(Duration.ofSeconds(60)));
     }
 
     private static AuthRequest authRequest(String email, String password) {
