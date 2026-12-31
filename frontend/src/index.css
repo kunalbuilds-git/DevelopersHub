@@ -1,28 +1,18 @@
-/* ============================================================================
-   DevelopersHub — Mossline design tokens (spec §1).
-   Single source of truth for the visual system. Old component utility names
-   are mapped onto these tokens in the @theme block below as a temporary
-   compat layer; it shrinks as each component is restyled (steps 2-8).
-   ============================================================================ */
+@import 'tailwindcss';
 
-@import "tailwindcss";
-
-/* -- Mossline palette (spec §1) -------------------------------------------- */
 :root {
-  --ink: #10291a;
-  --ink2: #2c4434;
-  --mist: #e7ebe8;
-  --paper: #f6f7f4;
-  --lime: #c6f35c;
-  --lime2: #a9dd3a;
-  --glass: rgba(244, 247, 243, 0.16);
-  --line: rgba(255, 255, 255, 0.28);
-  --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-
-  /* Green for text on light backgrounds — lime is never used as text colour. */
-  --green-text: #4f8a12;
-  --line-ink: rgba(16, 41, 26, 0.14);
+  color-scheme: dark;
+  --ink: #ededeb;
+  --ink2: #b2b2b6;
+  --mist: #0c0c0d;
+  --paper: #19191b;
+  --lime: #44444b;
+  --lime2: #bec7ff;
+  --sans: 'Geist Variable', Arial, sans-serif;
+  --mono: 'Geist Mono Variable', monospace;
+  --serif: 'Newsreader', Georgia, serif;
+  --green-text: #b6c4ff;
+  --line-ink: #303033;
 }
 
 @theme inline {
@@ -37,15 +27,10 @@
   --color-lime2: var(--lime2);
   --color-green-text: var(--green-text);
 
-  /* ----------------------------------------------------------------------
-     TEMPORARY compat aliases — the previous dark-theme utility names mapped
-     onto the Mossline palette so the not-yet-restyled pages stay readable.
-     Removed progressively in steps 2-8.
-  ---------------------------------------------------------------------- */
   --color-ink-950: var(--mist);
   --color-ink-900: var(--mist);
-  --color-ink-800: #ffffff;
-  --color-ink-700: #eef1ec;
+  --color-ink-800: #202024;
+  --color-ink-700: #2a2a30;
 
   --color-white: var(--ink);
 
@@ -53,7 +38,7 @@
   --color-slate-200: var(--ink);
   --color-slate-300: var(--ink);
   --color-slate-400: var(--ink2);
-  --color-slate-500: #6a7a6f;
+  --color-slate-500: #a4a4ab;
 
   --color-accent-300: var(--green-text);
   --color-accent-400: var(--green-text);
@@ -63,7 +48,6 @@
   --color-violet-glow: var(--lime);
 }
 
-/* -- Spec §1 base ---------------------------------------------------------- */
 body {
   background: var(--mist);
   color: var(--ink);
@@ -77,50 +61,6 @@ a {
   text-decoration: none;
 }
 
-/* Spec §1 mono utility */
-.mono {
-  font-family: var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 11px;
-}
-
-/* Spec §1 chip — the lime tag used everywhere */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  padding: 0 9px;
-  background: var(--lime);
-  color: var(--ink);
-  border-radius: 3px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-/* GlassPanel — glass is allowed only where the spec uses it */
-.glass-panel {
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-}
-.glass-panel--scene {
-  background: rgba(40, 58, 44, 0.32);
-  color: #ffffff;
-}
-.glass-panel--paper {
-  background: rgba(246, 248, 245, 0.62);
-  border-color: rgba(16, 41, 26, 0.08);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: var(--ink);
-}
-
-/* -- Accessibility --------------------------------------------------------- */
 :focus-visible {
   outline: 2px solid var(--ink2);
   outline-offset: 2px;
@@ -138,22 +78,19 @@ a {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   TEMPORARY compat utilities — old class names redefined against Mossline
-   values (solid surfaces, no blur/gradient/grid) until each component is
-   restyled in later steps.
---------------------------------------------------------------------------- */
 .glass {
   background: var(--paper);
   border: 1px solid var(--line-ink);
 }
 
 .glass-hover {
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 .glass-hover:hover {
-  background: #ffffff;
-  border-color: rgba(16, 41, 26, 0.25);
+  background: #202024;
+  border-color: #53535a;
 }
 
 .text-gradient {
@@ -167,11 +104,11 @@ a {
 
 .skeleton {
   border-radius: 10px;
-  background-color: #e3e7e3;
+  background-color: #222226;
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0.08) 50%,
     transparent 100%
   );
   background-size: 400px 100%;

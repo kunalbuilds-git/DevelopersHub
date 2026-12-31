@@ -78,6 +78,18 @@ class OpportunityImportTests extends IntegrationTestBase {
     }
 
     @Test
+    void importsNewCategoriesFromCsvAndJson() {
+        var csv = upload("types.csv", HEADER
+                + "Test A,Org,competition,ANY,,,,\nTest B,Org,RESEARCH,ANY,,,,\n", admin);
+        var json = upload("types.json", """
+                [{"title":"Test C","organization":"Org","type":"SCHOLARSHIP"},
+                 {"title":"Test D","organization":"Org","type":"FELLOWSHIP"}]
+                """, admin);
+        assertEquals(2, csv.getBody().get("imported"));
+        assertEquals(2, json.getBody().get("imported"));
+    }
+
+    @Test
     void importsEveryRowOfAValidCsv() {
         ResponseEntity<Map<String, Object>> response = upload("opportunities.csv", HEADER
                 + "Alpha Hack,Alpha Org,HACKATHON,BEGINNER,2027-01-01T10:00:00,https://example.com/a,java,First row\n"

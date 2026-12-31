@@ -47,6 +47,16 @@ afterEach(() => {
 })
 
 describe('BookmarkButton', () => {
+  it('returns to login after an unsuccessful session refresh', async () => {
+    signIn()
+    vi.stubGlobal('location', { href: '' })
+    api.mockRejectedValueOnce(Object.assign(new Error('Expired'), { status: 401 }))
+    render(<BookmarkButton opportunityId={OPPORTUNITY_ID} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(window.location.href).toBe('/login')
+    expect(markSaved).not.toHaveBeenCalled()
+  })
+
   it('sends a guest to the login page', async () => {
     const user = userEvent.setup()
     signOut()

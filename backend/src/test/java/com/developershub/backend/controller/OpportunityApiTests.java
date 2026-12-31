@@ -52,6 +52,21 @@ class OpportunityApiTests extends IntegrationTestBase {
     }
 
     @Test
+    void categoriesRoundTripAndFilterIndependently() {
+        List<String> types = List.of("HACKATHON", "INTERNSHIP", "OPEN_SOURCE", "COMPETITION",
+                "RESEARCH", "SCHOLARSHIP", "FELLOWSHIP", "EVENT", "PROGRAM");
+        for (String type : types) {
+            assertEquals(201, create(opportunityBody("Test " + type, type, null), admin()).getStatusCode().value());
+        }
+        for (String type : types) {
+            List<Map<String, Object>> rows = content(list("?type=" + type));
+            assertEquals(1, rows.size());
+            assertEquals(type, rows.get(0).get("type"));
+        }
+        assertEquals(400, list("?type=TECH_EVENT").getStatusCode().value());
+    }
+
+    @Test
     void emptyListIsPublic() {
         ResponseEntity<Map<String, Object>> response = list(null);
 

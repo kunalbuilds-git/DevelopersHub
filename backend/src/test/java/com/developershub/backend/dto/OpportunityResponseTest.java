@@ -42,6 +42,8 @@ class OpportunityResponseTest {
         assertThat(response.description()).isEqualTo("A weekend of building");
         assertThat(response.url()).isEqualTo("https://example.dev/hackathon");
         assertThat(response.deadline()).isEqualTo(LocalDate.now().plusDays(5).atTime(18, 0));
+        assertThat(response.getDeadlineInstant()).isEqualTo(
+                opportunity.getDeadline().atZone(java.time.ZoneId.systemDefault()).toInstant());
         assertThat(response.status()).isEqualTo(OpportunityStatus.APPROVED);
         assertThat(response.createdAt()).isEqualTo(createdAt);
         assertThat(response.daysUntilDeadline()).isEqualTo(5L);
@@ -60,6 +62,7 @@ class OpportunityResponseTest {
         OpportunityResponse response = OpportunityResponse.from(opportunity);
 
         assertThat(response.deadline()).isNull();
+        assertThat(response.getDeadlineInstant()).isNull();
         assertThat(response.daysUntilDeadline()).isNull();
     }
 

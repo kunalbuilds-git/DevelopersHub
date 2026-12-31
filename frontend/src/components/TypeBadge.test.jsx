@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import TypeBadge, { OPPORTUNITY_TYPES } from './TypeBadge.jsx'
+import TypeBadge from './TypeBadge.jsx'
+import { OPPORTUNITY_TYPES } from '../categories.js'
 
 describe('TypeBadge', () => {
   it('renders the Hackathon label', () => {
@@ -27,10 +28,10 @@ describe('TypeBadge', () => {
     expect(screen.getByText('Open Source')).toBeInTheDocument()
   })
 
-  it('renders the Company Event label for the EVENT type', () => {
+  it('renders the Tech Event label for the EVENT type', () => {
     render(<TypeBadge type="EVENT" />)
 
-    expect(screen.getByText('Company Event')).toBeInTheDocument()
+    expect(screen.getByText('Tech Event')).toBeInTheDocument()
   })
 
   it('falls back to the raw value for an unknown type', () => {
@@ -39,13 +40,17 @@ describe('TypeBadge', () => {
     expect(screen.getByText('CONFERENCE')).toBeInTheDocument()
   })
 
-  it('exports the five known types', () => {
+  it('exports the primary and compatibility types', () => {
     expect(OPPORTUNITY_TYPES).toEqual([
       'HACKATHON',
       'INTERNSHIP',
-      'PROGRAM',
       'OPEN_SOURCE',
+      'COMPETITION',
+      'RESEARCH',
+      'SCHOLARSHIP',
+      'FELLOWSHIP',
       'EVENT',
+      'PROGRAM',
     ])
   })
 })

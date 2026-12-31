@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, SendHorizonal } from 'lucide-react'
 import { api } from '../api/client.js'
 import { OPPORTUNITY_LEVELS } from '../components/LevelBadge.jsx'
-import { OPPORTUNITY_TYPES } from '../components/TypeBadge.jsx'
+import { categories, OPPORTUNITY_TYPES } from '../categories.js'
 
 const inputClass =
   'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-accent-400/50 focus:outline-none focus:ring-2 focus:ring-accent-500/20'
@@ -124,7 +124,7 @@ export default function SubmitPage() {
             <select className={inputClass} value={form.type} onChange={(e) => set('type', e.target.value)}>
               {OPPORTUNITY_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t.charAt(0) + t.slice(1).toLowerCase().replace('_', ' ')}
+                  {categories[t].title}
                 </option>
               ))}
             </select>

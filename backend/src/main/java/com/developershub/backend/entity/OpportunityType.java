@@ -9,5 +9,9 @@ public enum OpportunityType {
     INTERNSHIP,
     PROGRAM,
     OPEN_SOURCE,
-    EVENT
+    EVENT,
+    COMPETITION,
+    RESEARCH,
+    SCHOLARSHIP,
+    FELLOWSHIP
 }

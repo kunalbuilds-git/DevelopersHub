@@ -1,132 +1,119 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowUpRight, Ellipsis, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useSaved } from '../saved/SavedContext.jsx'
 
-/**
- * Spec §3 nav — fixed, three-column grid, mono links, lime "GET STARTED"
- * square. Scene variant (transparent) on the landing; solid variant on the
- * paper background for the app pages.
- */
+const links = [
+  ['/', 'Explore'],
+  ['/browse', 'Opportunities'],
+  ['/saved', 'Saved'],
+  ['/about', 'About'],
+]
+
 export default function Navbar() {
   const { isLoggedIn, isAdmin, logout } = useAuth()
-  const { savedIds, setSavedIds } = useSaved()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const onLanding = location.pathname === '/'
-
-  function handleLogout() {
-    logout()
-    setSavedIds(new Set())
-    navigate('/browse')
-  }
-
-  const menuLinks = [{ to: '/browse', label: 'Browse' }]
-  if (isLoggedIn) {
-    menuLinks.push({ to: '/saved', label: 'Saved' })
-    menuLinks.push({ to: '/submit', label: 'Submit' })
-  } else {
-    menuLinks.push({ to: '/#vision', label: 'How it works' })
-  }
-  if (isAdmin) {
-    menuLinks.push({ to: '/review', label: 'Review' })
-  }
-
-  const linkClass =
-    'font-mono text-[11.5px] uppercase tracking-[0.14em] text-ink transition-colors duration-150 hover:text-lime2'
-
+  const { savedIds } = useSaved()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const [below, setBelow] = useState(false)
+  const dock = useRef(null)
+  const toggle = useRef(null)
+  useEffect(() => {
+    const hero = document.querySelector('.dh-hero')
+    if (!hero) return
+    function scroll() {
+      setBelow(hero.getBoundingClientRect().bottom < window.innerHeight / 2)
+    }
+    scroll()
+    window.addEventListener('scroll', scroll)
+    return () => window.removeEventListener('scroll', scroll)
+  }, [pathname])
+  useEffect(() => {
+    if (!open) return
+    function close(e) {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        toggle.current.focus()
+      } else if (!dock.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+  const current = pathname === '/' && below ? '/browse' : pathname
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 ${
-        onLanding ? 'bg-transparent' : 'border-b border-[color:var(--line-ink)] bg-paper'
-      }`}
-    >
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center px-[34px] py-[22px] max-[820px]:grid-cols-[auto_auto] max-[820px]:gap-x-4 max-[820px]:px-[18px] max-[820px]:py-4">
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-[9px] text-[21px] font-semibold tracking-[-0.02em]">
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M16 2l12 7v14l-12 7-12-7V9z" fill="currentColor" />
-            <path d="M16 8c-4 4-5 9-1 16 1-5 4-9 8-11-3 0-5 1-7 3 0-3 0-5 0-8z" fill="#c6f35c" />
+    <>
+      <header className="dh-top">
+        <Link to="/" aria-label="DevelopersHub home" onClick={() => window.scrollTo(0, 0)}>
+          <svg width="39" height="29" viewBox="0 0 42 30" fill="currentColor" aria-hidden="true">
+            <path
+              fillRule="evenodd"
+              d="M8 2h8a10 10 0 0 1 10 13Q22 28 10 28H0zm4 6-4 14h3q6 0 8-7 2-7-4-7z"
+            />
+            <path d="M29 2h6l-3 10h3l3-10h4l-7 26h-5l3-10h-3l-3 10h-6z" />
           </svg>
-          DevelopersHub
         </Link>
-
-        {/* Centre menu (desktop) */}
-        <nav className="flex items-center gap-[30px] max-[820px]:hidden" aria-label="Main">
-          {menuLinks.map((link) => (
-            <Link key={link.to} to={link.to} className={linkClass}>
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-
-        {/* Right */}
-        <div className="flex items-center justify-end gap-4">
-          {isLoggedIn ? (
-            <>
-              <Link
-                to="/saved"
-                className="flex items-center gap-[10px] font-mono text-[11.5px] uppercase tracking-[0.16em] transition-colors duration-150 hover:text-lime2"
-                aria-label={`Saved list, ${savedIds.size} items`}
-              >
-                Saved
-                <span
-                  className="grid size-5 place-items-center rounded-[3px] bg-lime font-bold text-ink"
-                  aria-hidden="true"
-                >
-                  {savedIds.size}
-                </span>
-              </Link>
-              <button
-                onClick={handleLogout}
-                className="font-mono text-[11.5px] uppercase tracking-[0.16em] transition-colors duration-150 hover:text-lime2"
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                to="/login"
-                className="font-mono text-[11.5px] uppercase tracking-[0.16em] transition-colors duration-150 hover:text-lime2"
-              >
-                Log in
-              </Link>
-              <Link
-                to="/register"
-                className="group flex items-center gap-3 font-mono text-[11.5px] uppercase tracking-[0.16em]"
-              >
-                Get started
-                <span
-                  aria-hidden="true"
-                  className="grid size-5 place-items-center rounded-[3px] bg-lime text-ink transition-transform duration-300 group-hover:translate-x-[3px]"
-                >
-                  ›
-                </span>
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile menu row (app pages only — the landing hides its menu ≤820px per §14) */}
-      {!onLanding && (
-        <nav
-          className="flex items-center gap-6 overflow-x-auto px-[18px] pb-3 min-[821px]:hidden"
-          aria-label="Main mobile"
-        >
-          {menuLinks.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className={`shrink-0 font-mono text-[11px] uppercase tracking-[0.14em] ${
-                location.pathname === link.to ? 'text-lime2' : 'text-ink2'
-              }`}
+        {isLoggedIn ? (
+          <button onClick={logout}>Log out</button>
+        ) : (
+          <Link to="/login">
+            Log in <ArrowUpRight size={16} />
+          </Link>
+        )}
+      </header>
+      <nav
+        className="dh-dock"
+        ref={dock}
+        aria-label="Main"
+        onClick={(e) => {
+          if (e.target.closest('a')) setOpen(false)
+        }}
+      >
+        {links.map(([to, label], i) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={current === to ? 'page' : undefined}
+            onClick={(e) => {
+              if (pathname === '/' && i < 2 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                e.preventDefault()
+                const target = document.querySelector(i === 0 ? '.dh-hero' : '#directory')
+                target.focus({ preventScroll: true })
+                target.scrollIntoView({
+                  behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+                    ? 'instant'
+                    : 'smooth',
+                })
+              }
+            }}
+          >
+            {label}
+            <sup aria-hidden="true">{i === 2 && savedIds.size ? '(' + savedIds.size + ')' : i + 1}</sup>
+          </Link>
+        ))}
+        <button aria-label="Menu" ref={toggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <X size={18} /> : <Ellipsis size={19} />}
+        </button>
+        {open && (
+          <div className="dh-more">
+            {!isLoggedIn && <Link to="/register">Create account</Link>}
+            <Link to="/submit">Submit opportunity</Link>
+            {isLoggedIn && <Link to="/my-submissions">My submissions</Link>}
+            {isAdmin && <Link to="/review">Review</Link>}
+            <a
+              href="https://github.com/kunalbuilds-git/DevelopersHub"
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-    </header>
+              GitHub <ArrowUpRight size={16} />
+            </a>
+          </div>
+        )}
+      </nav>
+    </>
   )
 }
