@@ -240,6 +240,7 @@ class OpportunityServiceTest {
         patch.setTitle("New title");
         patch.setOrganization("New org");
         patch.setType("HACKATHON");
+        patch.setLevel(OpportunityLevel.ADVANCED);
         patch.setDescription("New description");
         patch.setUrl("https://example.com/new");
         patch.setDeadline(deadline);
@@ -249,6 +250,7 @@ class OpportunityServiceTest {
         assertThat(existing.getTitle()).isEqualTo("New title");
         assertThat(existing.getOrganization()).isEqualTo("New org");
         assertThat(existing.getType()).isEqualTo("HACKATHON");
+        assertThat(existing.getLevel()).isEqualTo(OpportunityLevel.ADVANCED);
         assertThat(existing.getDescription()).isEqualTo("New description");
         assertThat(existing.getUrl()).isEqualTo("https://example.com/new");
         assertThat(existing.getDeadline()).isEqualTo(deadline);

@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -163,6 +164,113 @@ class OpportunityImportTests extends IntegrationTestBase {
 
         // Nothing was stored twice.
         assertEquals(3, listContent(null).size());
+    }
+
+    @Test
+    void duplicatesWithNoDeadlineAreSkipped() {
+        // The duplicate key is title + organisation + deadline. A listing with no
+        // deadline matches another one with no deadline, so this exercises the
+        // separate no-deadline lookup rather than the deadline one.
+        ResponseEntity<Map<String, Object>> first = upload("opportunities.csv", HEADER
+                + "No Deadline Event,Same Org,EVENT,BEGINNER,,https://example.com/a,,\n"
+                + "Other Event,Other Org,EVENT,BEGINNER,,https://example.com/b,,\n", admin);
+        assertEquals(2, ((Number) first.getBody().get("imported")).intValue());
+
+        ResponseEntity<Map<String, Object>> second = upload("opportunities.csv", HEADER
+                + "no deadline event,same org,EVENT,BEGINNER,,https://example.com/c,,\n", admin);
+
+        assertEquals(0, ((Number) second.getBody().get("imported")).intValue());
+        assertEquals(1, ((Number) second.getBody().get("skipped")).intValue());
+        assertEquals("SKIPPED", statusOf(second.getBody(), 1));
+        assertTrue(reasonOf(second.getBody(), 1).contains("already exists"), reasonOf(second.getBody(), 1));
+
+        // The repeat was not stored a second time.
+        assertEquals(2, listContent(null).size());
+    }
+
+    @Test
+    void aFileMissingARequiredColumnIsRejected() {
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv",
+                "title,organization,level\n"
+                + "Missing Type,Acme,BEGINNER\n", admin);
+
+        assertEquals(400, response.getStatusCode().value());
+        String detail = String.valueOf(response.getBody().get("detail"));
+        assertTrue(detail.contains("required column"), detail);
+        assertTrue(detail.contains("type"), detail);
+        assertEquals(0, listContent(null).size());
+    }
+
+    @Test
+    void anUnknownLevelIsSkippedWithAReason() {
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv", HEADER
+                + "Weird Level,Acme,HACKATHON,EXPERT,2027-01-01T10:00:00,https://example.com/a,,\n", admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(0, ((Number) response.getBody().get("imported")).intValue());
+        assertEquals(1, ((Number) response.getBody().get("skipped")).intValue());
+        assertEquals("SKIPPED", statusOf(response.getBody(), 1));
+        assertTrue(reasonOf(response.getBody(), 1).contains("unknown level"), reasonOf(response.getBody(), 1));
+        assertEquals(0, listContent(null).size());
+    }
+
+    @Test
+    void aRowWithoutATypeIsSkippedWithAReason() {
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv", HEADER
+                + "No Type,Acme,,BEGINNER,2027-01-01T10:00:00,https://example.com/a,,\n", admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(0, ((Number) response.getBody().get("imported")).intValue());
+        assertEquals(1, ((Number) response.getBody().get("skipped")).intValue());
+        assertEquals("SKIPPED", statusOf(response.getBody(), 1));
+        assertTrue(reasonOf(response.getBody(), 1).contains("type is required"), reasonOf(response.getBody(), 1));
+        assertEquals(0, listContent(null).size());
+    }
+
+    @Test
+    void aUrlHeaderIsImportedAsTheLinkColumn() {
+        // "url" is accepted as an alias for the "link" column.
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv",
+                "title,organization,type,url\n"
+                + "Aliased URL,Acme,HACKATHON,https://example.com/aliased\n", admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(1, ((Number) response.getBody().get("imported")).intValue());
+
+        List<Map<String, Object>> listed = listContent(null);
+        assertEquals(1, listed.size());
+        assertEquals("https://example.com/aliased", listed.get(0).get("url"));
+    }
+
+    @Test
+    void quotedCommaSeparatedTagsBecomeSeparateTags() {
+        // The cell is quoted, so it is one field that holds two tags.
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv", HEADER
+                + "Comma Tags,Acme,HACKATHON,BEGINNER,2027-01-01T10:00:00,https://example.com/a,\"java,backend\",ok\n",
+                admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(1, ((Number) response.getBody().get("imported")).intValue());
+
+        List<Map<String, Object>> listed = listContent(null);
+        assertEquals(1, listed.size());
+        Set<String> tagNames = ((List<Map<String, Object>>) listed.get(0).get("tags"))
+                .stream().map(t -> (String) t.get("name")).collect(java.util.stream.Collectors.toSet());
+        assertEquals(Set.of("java", "backend"), tagNames);
+    }
+
+    @Test
+    void theSameTitleAndOrganizationWithDifferentDeadlinesAreBothImported() {
+        // The deadline is part of the duplicate key, so a different deadline is
+        // a different listing as far as the importer is concerned.
+        ResponseEntity<Map<String, Object>> response = upload("opportunities.csv", HEADER
+                + "Same Name,Same Org,EVENT,BEGINNER,2027-01-01T10:00:00,https://example.com/a,,\n"
+                + "Same Name,Same Org,EVENT,BEGINNER,2027-02-01T10:00:00,https://example.com/b,,\n", admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(2, ((Number) response.getBody().get("imported")).intValue());
+        assertEquals(0, ((Number) response.getBody().get("skipped")).intValue());
+        assertEquals(2, listContent(null).size());
     }
 
     @Test

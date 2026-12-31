@@ -178,6 +178,7 @@ class OpportunityApiTests extends IntegrationTestBase {
                 opportunityBody("Original Title", "PROGRAM", deadlineInDays(30), "Old"));
 
         Map<String, Object> updated = opportunityBody("Updated Title", "INTERNSHIP", deadlineInDays(45), "New");
+        updated.put("level", "ADVANCED");
         ResponseEntity<Map<String, Object>> response = rest.exchange(
                 "/api/opportunities/" + id,
                 HttpMethod.PUT,
@@ -187,9 +188,25 @@ class OpportunityApiTests extends IntegrationTestBase {
         assertEquals(200, response.getStatusCode().value());
         assertEquals("Updated Title", response.getBody().get("title"));
         assertEquals("INTERNSHIP", response.getBody().get("type"));
+        assertEquals("ADVANCED", response.getBody().get("level"));
         Set<String> tagNames = ((List<Map<String, Object>>) response.getBody().get("tags"))
                 .stream().map(t -> (String) t.get("name")).collect(java.util.stream.Collectors.toSet());
         assertEquals(Set.of("New"), tagNames);
+
+        // The new level was stored, not just echoed back in the update response.
+        ResponseEntity<Map<String, Object>> reloaded = rest.exchange(
+                "/api/opportunities/" + id,
+                HttpMethod.GET,
+                new HttpEntity<>(headers(null)),
+                (Class<Map<String, Object>>) (Class<?>) Map.class);
+
+        assertEquals(200, reloaded.getStatusCode().value());
+        assertEquals("ADVANCED", reloaded.getBody().get("level"));
+
+        // It is also what the public listing now shows.
+        List<Map<String, Object>> listed = content(list(null));
+        assertEquals(1, listed.size());
+        assertEquals("ADVANCED", listed.get(0).get("level"));
     }
 
     @Test

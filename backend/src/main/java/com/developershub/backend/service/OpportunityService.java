@@ -113,6 +113,7 @@ public class OpportunityService {
         existing.setTitle(updated.getTitle());
         existing.setOrganization(updated.getOrganization());
         existing.setType(updated.getType());
+        existing.setLevel(updated.getLevel());
         existing.setDescription(updated.getDescription());
         existing.setUrl(updated.getUrl());
         existing.setDeadline(updated.getDeadline());

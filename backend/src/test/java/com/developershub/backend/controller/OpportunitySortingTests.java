@@ -38,12 +38,21 @@ class OpportunitySortingTests extends IntegrationTestBase {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> list(String query) {
-        ResponseEntity<Map<String, Object>> response = rest.exchange(
+    private ResponseEntity<Map<String, Object>> page(String query) {
+        return rest.exchange(
                 "/api/opportunities" + (query == null ? "" : query),
                 HttpMethod.GET,
                 new HttpEntity<>(headers(null)),
                 (Class<Map<String, Object>>) (Class<?>) Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> list(String query) {
+        return content(page(query));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> content(ResponseEntity<Map<String, Object>> response) {
         return (List<Map<String, Object>>) response.getBody().get("content");
     }
 
@@ -94,6 +103,37 @@ class OpportunitySortingTests extends IntegrationTestBase {
                 List.of("Soonest", "Middle", "Latest", "No Deadline", "Also No Deadline"),
                 together);
         assertEquals(5, together.stream().distinct().count(), "no opportunity may appear twice");
+    }
+
+    @Test
+    void opportunitiesWithTheSameDeadlineKeepTheirOrderAcrossAPageBoundary() {
+        // Two listings that close on the same day have no deadline order
+        // between them, so the id tie-breaker decides. They are given their own
+        // tag so the seeded listings stay out of the way.
+        String deadline = deadlineInDays(45);
+        createOpportunity(admin, opportunityBody("Equal One", "HACKATHON", deadline, "equal-deadline"));
+        createOpportunity(admin, opportunityBody("Equal Two", "HACKATHON", deadline, "equal-deadline"));
+
+        ResponseEntity<Map<String, Object>> firstPage = page("?tag=equal-deadline&size=1");
+        ResponseEntity<Map<String, Object>> secondPage = page("?tag=equal-deadline&size=1&page=1");
+
+        assertEquals(2, ((Number) firstPage.getBody().get("totalElements")).intValue());
+        assertEquals(2, ((Number) firstPage.getBody().get("totalPages")).intValue());
+
+        List<String> first = titles(content(firstPage));
+        List<String> second = titles(content(secondPage));
+        assertEquals(1, first.size());
+        assertEquals(1, second.size());
+
+        // Read together, the pages must form one continuous ordered list with
+        // nothing repeated and nothing skipped.
+        List<String> together = new ArrayList<>();
+        together.addAll(first);
+        together.addAll(second);
+        assertEquals(2, together.size());
+        assertEquals(2, together.stream().distinct().count(), "no opportunity may appear twice");
+        assertEquals(List.of("Equal One", "Equal Two"), together,
+                "the id tie-breaker must keep the order stable");
     }
 
     @Test
