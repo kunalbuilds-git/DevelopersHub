@@ -6,8 +6,10 @@ import com.developershub.backend.entity.OpportunityLevel;
 import com.developershub.backend.entity.OpportunityStatus;
 import com.developershub.backend.entity.Tag;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
 
@@ -58,5 +60,10 @@ public record OpportunityResponse(
                 opportunity.getCreatedAt(),
                 daysUntilDeadline,
                 tags);
+    }
+
+    /** Use the same server zone as the LocalDateTime.now() listing filter. */
+    public Instant getDeadlineInstant() {
+        return deadline == null ? null : deadline.atZone(ZoneId.systemDefault()).toInstant();
     }
 }

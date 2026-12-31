@@ -3,7 +3,9 @@ package com.developershub.backend.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.developershub.backend.entity.Bookmark;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Schema(description = "A bookmarked opportunity in your saved list")
 public class BookmarkResponse {
@@ -46,5 +48,10 @@ public class BookmarkResponse {
 
     public LocalDateTime getBookmarkedAt() {
         return bookmarkedAt;
+    }
+
+    /** Use the same server zone as the LocalDateTime.now() listing filter. */
+    public Instant getDeadlineInstant() {
+        return deadline == null ? null : deadline.atZone(ZoneId.systemDefault()).toInstant();
     }
 }

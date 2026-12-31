@@ -8,11 +8,16 @@ import { useSaved } from '../saved/SavedContext.jsx'
  * Bookmark toggle. Guests are sent to the login page; a 409 ("already
  * bookmarked") or 404 ("already removed") is reconciled to the server's truth.
  */
-export default function BookmarkButton({ opportunityId }) {
+export default function BookmarkButton({ opportunityId, onSavedChange }) {
   const { isLoggedIn } = useAuth()
   const { isSaved, markSaved } = useSaved()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+
+  function confirmSaved(saved) {
+    markSaved(opportunityId, saved)
+    onSavedChange?.(saved)
+  }
 
   async function toggle() {
     if (busy) return
@@ -22,18 +27,18 @@ export default function BookmarkButton({ opportunityId }) {
     try {
       if (currentlySaved) {
         await api(`/bookmarks/${opportunityId}`, { method: 'DELETE' })
-        markSaved(opportunityId, false)
+        confirmSaved(false)
       } else {
         await api(`/bookmarks/${opportunityId}`, { method: 'POST' })
-        markSaved(opportunityId, true)
+        confirmSaved(true)
       }
     } catch (err) {
       if (err.status === 401) {
         window.location.href = '/login'
       } else if (err.status === 409) {
-        markSaved(opportunityId, true)
+        confirmSaved(true)
       } else if (err.status === 404) {
-        markSaved(opportunityId, false)
+        confirmSaved(false)
       } else {
         setError(err.message)
       }

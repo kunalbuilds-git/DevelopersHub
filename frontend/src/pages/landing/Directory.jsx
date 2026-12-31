@@ -5,7 +5,7 @@ import { OPPORTUNITY_LEVELS } from '../../components/LevelBadge.jsx'
 import { categories, OPPORTUNITY_TYPES } from '../../categories.js'
 import Pagination from '../../components/Pagination.jsx'
 import { applyUrl, deadline, expired, readable, tileFor } from './art.js'
-
+import useDeadlineClock from './useDeadlineClock.js'
 
 export function Thumbnail({ item, tile = tileFor(item) }) {
   return (
@@ -18,8 +18,8 @@ export function Thumbnail({ item, tile = tileFor(item) }) {
     />
   )
 }
-export function Actions({ item }) {
-  const url = applyUrl(item)
+export function Actions({ item, now, onSavedChange }) {
+  const url = applyUrl(item, now)
   return (
     <div className="dh-actions">
       {url && (
@@ -28,7 +28,7 @@ export function Actions({ item }) {
         </a>
       )}
       <div className="dh-save">
-        <BookmarkButton opportunityId={item.id} />
+        <BookmarkButton opportunityId={item.id} onSavedChange={onSavedChange} />
       </div>
     </div>
   )
@@ -131,6 +131,7 @@ function Filters({ query }) {
 }
 export default function Directory({ query, items, onSelect, standalone }) {
   const { result, pageNumber, loading, error, reload, searchParams, updateParams } = query
+  const now = useDeadlineClock(items)
   const Heading = standalone ? 'h1' : 'h2'
   return (
     <section className="dh-directory" id="directory" tabIndex={-1} aria-labelledby="directory-title">
@@ -172,12 +173,12 @@ export default function Directory({ query, items, onSelect, standalone }) {
                     <span>{readable(item.type)}</span>
                     <span
                       className={
-                        item.daysUntilDeadline != null && !expired(item) && item.daysUntilDeadline <= 7
+                        item.daysUntilDeadline != null && !expired(item, now) && item.daysUntilDeadline <= 7
                           ? 'dh-urgent'
                           : ''
                       }
                     >
-                      {expired(item) ? 'Closed' : item.deadline ? 'Due ' + deadline(item) : 'Rolling'}
+                      {expired(item, now) ? 'Closed' : item.deadline ? 'Due ' + deadline(item, now) : 'Rolling'}
                     </span>
                   </div>
                   <h3>
@@ -185,7 +186,7 @@ export default function Directory({ query, items, onSelect, standalone }) {
                   </h3>
                   {item.organization && <p>{item.organization}</p>}
                   <p className="dh-description">{item.description}</p>
-                  <Actions item={item} />
+                  <Actions item={item} now={now} />
                 </article>
               ))}
             </div>

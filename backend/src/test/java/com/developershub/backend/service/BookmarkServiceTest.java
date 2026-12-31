@@ -188,6 +188,7 @@ class BookmarkServiceTest {
         assertThat(response.getOrganization()).isEqualTo("Acme");
         assertThat(response.getType()).isEqualTo("HACKATHON");
         assertThat(response.getDeadline()).isEqualTo(deadline);
+        assertThat(response.getDeadlineInstant()).isEqualTo(deadline.atZone(java.time.ZoneId.systemDefault()).toInstant());
         assertThat(response.getBookmarkedAt()).isEqualTo(bookmarkedAt);
     }
 

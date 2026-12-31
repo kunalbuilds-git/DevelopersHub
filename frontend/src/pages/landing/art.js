@@ -6,12 +6,17 @@ export const tileFor = (item) => {
   return choices[Math.abs(seed) % choices.length]
 }
 export const readable = (value) => categories[value]?.label ?? value?.replaceAll('_', ' ').toLowerCase()
-export const expired = (item) => item.daysUntilDeadline != null && item.daysUntilDeadline < 0
-export const deadline = (item) => (expired(item) ? 'Closed' : formatDateTime(item.deadline) || 'Rolling')
-export function applyUrl(item) {
+export const deadlineTime = (item) => Date.parse(item.deadlineInstant ?? item.deadline)
+export function expired(item, now = Date.now()) {
+  const time = deadlineTime(item)
+  return Number.isFinite(time) ? time < now : item.daysUntilDeadline < 0
+}
+export const deadline = (item, now) =>
+  expired(item, now) ? 'Closed' : formatDateTime(item.deadlineInstant ?? item.deadline) || 'Rolling'
+export function applyUrl(item, now) {
   try {
     const url = new URL(item.url)
-    if (!expired(item) && ['https:', 'http:'].includes(url.protocol)) return url.href
+    if (!expired(item, now) && ['https:', 'http:'].includes(url.protocol)) return url.href
   } catch {
     /* Entries without a usable application link still have details. */
   }

@@ -386,6 +386,8 @@ All endpoints require a logged-in user.
 | `DELETE` | `/{opportunityId}` | Remove a bookmark |
 | `GET` | `/` | My saved opportunities, sorted by deadline |
 
+Opportunity and bookmark responses include `deadlineInstant`, the UTC timestamp for the existing server-local `deadline`. Both are null for rolling opportunities. Use the timestamp for expiry and `daysUntilDeadline` for calendar-day counts.
+
 ### Opportunity types
 
 `HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT`, `COMPETITION`, `RESEARCH`, `SCHOLARSHIP`, `FELLOWSHIP`. `EVENT` covers Tech Events. `PROGRAM` remains available for compatibility and is excluded from the eight homepage categories. Any other value is rejected with `400`. Opportunities also carry a `level` (`ANY`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`) that is filterable via `?level=`.

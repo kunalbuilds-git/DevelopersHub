@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from '../../auth/AuthContext.jsx'
 import { SavedProvider } from '../../saved/SavedContext.jsx'
 import { api } from '../../api/client.js'
+import SavedPage from '../SavedPage.jsx'
 import LandingPage from './LandingPage.jsx'
 import { applyUrl, deadline, tileFor } from './art.js'
 
@@ -17,13 +18,13 @@ const item = {
   description: 'test description '.repeat(12),
   url: 'https://example.org/',
 }
-const renderHome = () =>
+const renderHome = (page = <LandingPage />) =>
   render(
     <MemoryRouter>
       <AuthProvider>
         <SavedProvider>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={page} />
             <Route path="/browse" element={<LandingPage browseOnly />} />
           </Routes>
         </SavedProvider>
@@ -31,6 +32,14 @@ const renderHome = () =>
     </MemoryRouter>,
   )
 beforeEach(() => {
+  // jsdom doesn't implement the native dialog lifecycle.
+  const prototype = window.HTMLDialogElement.prototype
+  prototype.showModal = function () {
+    this.open = true
+  }
+  prototype.close = function () {
+    this.open = false
+  }
   vi.stubGlobal('scrollTo', vi.fn())
   api.mockReset()
   api.mockImplementation(async (path) =>
@@ -38,6 +47,8 @@ beforeEach(() => {
   )
 })
 afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   delete window.HTMLDialogElement.prototype.showModal
   delete window.HTMLDialogElement.prototype.close
@@ -95,14 +106,6 @@ describe('Discovery without a GPU', () => {
   })
   it('preserves the bookmark and returns focus when dismissing a preview', async () => {
     const user = userEvent.setup()
-    const prototype = window.HTMLDialogElement.prototype
-    // jsdom doesn't implement the native dialog lifecycle.
-    prototype.showModal = function () {
-      this.open = true
-    }
-    prototype.close = function () {
-      this.open = false
-    }
     renderHome()
     const open = await screen.findByRole('button', { name: item.title })
     await user.click(open)
@@ -117,6 +120,46 @@ describe('Discovery without a GPU', () => {
     expect(api).toHaveBeenCalledWith('/bookmarks/47', { method: 'POST' })
     expect(api).not.toHaveBeenCalledWith('/bookmarks/47', { method: 'DELETE' })
   })
+  it('hides application links at the deadline even with zero calendar days left', async () => {
+    const closing = {
+      ...item,
+      deadline: '2027-01-01T15:30:00',
+      deadlineInstant: '2027-01-01T10:00:00Z',
+      daysUntilDeadline: 0,
+    }
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-01T09:59:59Z'))
+    api.mockImplementation(async (path) => path === '/bookmarks' ? [] : { content: [closing] })
+    await act(async () => { renderHome() })
+    fireEvent.click(screen.getByRole('button', { name: item.title }))
+    expect(screen.getAllByRole('link', { name: 'Apply now' })).toHaveLength(2)
+    act(() => vi.advanceTimersByTime(1001))
+    expect(screen.queryByRole('link', { name: 'Apply now' })).toBeNull()
+    expect(within(screen.getByRole('dialog')).getByText(/^Closed/)).toBeInTheDocument()
+    expect(screen.getByText('Closed', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it.each([true, false])('reconciles a delayed removal after dismissal (success %s)', async (ok) => {
+    const user = userEvent.setup()
+    let finish
+    const pending = new Promise((resolve, reject) => {
+      finish = () => ok ? resolve() : reject(new Error('Offline'))
+    })
+    api.mockImplementation(async (path, options) => {
+      if (options?.method === 'DELETE') return pending
+      if (path === '/bookmarks') return [{ ...item, opportunityId: item.id }]
+      return item
+    })
+    renderHome(<SavedPage />)
+    await user.click(await screen.findByRole('button', { name: item.title }))
+    await user.click(await screen.findByRole('button', { name: 'Saved' }))
+    await user.click(screen.getByRole('button', { name: 'Close preview' }))
+    expect(screen.getByRole('article')).toBeInTheDocument()
+    await act(async () => { finish() })
+    if (ok) expect(screen.queryByRole('article')).toBeNull()
+    else expect(screen.getByRole('article')).toBeInTheDocument()
+  })
+
   it('shares URL filtering and resets pagination', async () => {
     const user = userEvent.setup()
     renderHome()

@@ -4,7 +4,8 @@ import { BookmarkX } from 'lucide-react'
 import { api } from '../api/client.js'
 import EmptyState from '../components/EmptyState.jsx'
 import { Thumbnail } from './landing/Directory.jsx'
-import { readable, deadline } from './landing/art.js'
+import { readable, deadline, deadlineTime, expired } from './landing/art.js'
+import useDeadlineClock from './landing/useDeadlineClock.js'
 import OpportunityPreview from './landing/OpportunityPreview.jsx'
 import { SkeletonGrid } from '../components/SkeletonCard.jsx'
 import { useSaved } from '../saved/SavedContext.jsx'
@@ -13,7 +14,9 @@ export default function SavedPage() {
   const [bookmarks, setBookmarks] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const { markSaved, isSaved } = useSaved()
+  const { markSaved } = useSaved()
+  const visible = (bookmarks ?? []).filter((row) => !row.removed)
+  const now = useDeadlineClock(visible)
   const [selection, setSelection] = useState(null)
 
   async function preview(id) {
@@ -29,20 +32,19 @@ export default function SavedPage() {
     setLoading(true)
     setError(null)
     api('/bookmarks')
-      .then((rows) => {
-        const now = Date.now()
-        setBookmarks(
-          rows.map((row) => ({
-            ...row,
-            remaining: row.deadline ? Date.parse(row.deadline) - now : Infinity,
-          })),
-        )
-      })
+      .then(setBookmarks)
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
 
   useEffect(load, [load])
+
+  // Retain the row's sort position if the user saves it again in the open preview.
+  function updateRow(id, saved) {
+    setBookmarks((rows) =>
+      rows.map((row) => row.opportunityId === id ? { ...row, removed: !saved } : row),
+    )
+  }
 
   async function remove(opportunityId) {
     try {
@@ -55,7 +57,7 @@ export default function SavedPage() {
     }
     // Keep the shared saved-state in sync so card toggles stay correct.
     markSaved(opportunityId, false)
-    setBookmarks((current) => current.filter((b) => b.opportunityId !== opportunityId))
+    updateRow(opportunityId, false)
   }
 
   return (
@@ -72,7 +74,7 @@ export default function SavedPage() {
       )}
       {loading && <SkeletonGrid count={3} />}
 
-      {!loading && !error && bookmarks?.length === 0 && (
+      {!loading && !error && visible.length === 0 && (
         <EmptyState title="Nothing saved yet">
           <p>
             Tap <strong className="text-amber-300">Save</strong> on any opportunity and it will show up
@@ -85,9 +87,9 @@ export default function SavedPage() {
       )}
 
       <div className="dh-results">
-        {(bookmarks || []).map((b) => {
+        {visible.map((b) => {
           const item = { ...b, id: b.opportunityId }
-          const remaining = b.remaining
+          const remaining = deadlineTime(item) - now
           return (
             <article key={item.id}>
               <button
@@ -100,7 +102,7 @@ export default function SavedPage() {
               <div className="dh-meta">
                 <span>{readable(item.type)}</span>
                 <span className={remaining >= 0 && remaining <= 7 * 86400000 ? 'dh-urgent' : ''}>
-                  {remaining < 0 ? 'Closed' : b.deadline ? 'Due ' + deadline(item) : 'Rolling'}
+                  {expired(item, now) ? 'Closed' : b.deadline ? 'Due ' + deadline(item, now) : 'Rolling'}
                 </span>
               </div>
               <h3>
@@ -117,11 +119,8 @@ export default function SavedPage() {
       {selection && (
         <OpportunityPreview
           item={selection}
-          onDismiss={() => {
-            if (!isSaved(selection.id))
-              setBookmarks((current) => current.filter((b) => b.opportunityId !== selection.id))
-            setSelection(null)
-          }}
+          onSavedChange={(saved) => updateRow(selection.id, saved)}
+          onDismiss={() => setSelection(null)}
         />
       )}
     </section>

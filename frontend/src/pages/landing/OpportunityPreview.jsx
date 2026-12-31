@@ -3,8 +3,10 @@ import { X } from 'lucide-react'
 import { formatDateTime } from '../../components/DeadlineChip.jsx'
 import { expired, readable } from './art.js'
 import { Actions, Thumbnail } from './Directory.jsx'
+import useDeadlineClock from './useDeadlineClock.js'
 
-export default function OpportunityPreview({ item, onDismiss }) {
+export default function OpportunityPreview({ item, onDismiss, onSavedChange }) {
+  const now = useDeadlineClock([item])
   const dialog = useRef(null)
   const [expanded, expand] = useState(false)
   useLayoutEffect(() => {
@@ -41,8 +43,8 @@ export default function OpportunityPreview({ item, onDismiss }) {
         <h2 id="preview-title">{item.title}</h2>
         {item.organization && <p className="dh-org">{item.organization}</p>}
         <p className="dh-deadline">
-          {expired(item) ? 'Closed' : item.deadline ? 'Apply by' : 'Rolling deadline'}{' '}
-          {formatDateTime(item.deadline)}
+          {expired(item, now) ? 'Closed' : item.deadline ? 'Apply by' : 'Rolling deadline'}{' '}
+          {formatDateTime(item.deadlineInstant ?? item.deadline)}
         </p>
         {item.description && (
           <>
@@ -66,7 +68,7 @@ export default function OpportunityPreview({ item, onDismiss }) {
         {!!item.tags?.length && (
           <p className="dh-tags">{item.tags.map((t) => '#' + t.name).join('  ')}</p>
         )}
-        <Actions item={item} />
+        <Actions item={item} now={now} onSavedChange={onSavedChange} />
         <button className="dh-link dh-return" onClick={onDismiss}>
           Back to opportunities
         </button>
