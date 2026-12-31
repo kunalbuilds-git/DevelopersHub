@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { BookmarkX } from 'lucide-react'
 import { api } from '../api/client.js'
 import EmptyState from '../components/EmptyState.jsx'
-import OpportunityCard from '../components/OpportunityCard.jsx'
+import { Thumbnail } from './landing/Directory.jsx'
+import { readable, deadline } from './landing/art.js'
+import OpportunityPreview from './landing/OpportunityPreview.jsx'
 import { SkeletonGrid } from '../components/SkeletonCard.jsx'
 import { useSaved } from '../saved/SavedContext.jsx'
 
@@ -11,13 +13,31 @@ export default function SavedPage() {
   const [bookmarks, setBookmarks] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const { markSaved } = useSaved()
+  const { markSaved, isSaved } = useSaved()
+  const [selection, setSelection] = useState(null)
+
+  async function preview(id) {
+    setError(null)
+    try {
+      setSelection(await api('/opportunities/' + id, { auth: false }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
     api('/bookmarks')
-      .then(setBookmarks)
+      .then((rows) => {
+        const now = Date.now()
+        setBookmarks(
+          rows.map((row) => ({
+            ...row,
+            remaining: row.deadline ? Date.parse(row.deadline) - now : Infinity,
+          })),
+        )
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
@@ -39,12 +59,10 @@ export default function SavedPage() {
   }
 
   return (
-    <section className="pt-10">
+    <section className="pt-10 dh-saved">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-white">Saved opportunities</h1>
-        <p className="mt-1.5 text-slate-400">
-          Sorted by deadline — the soonest first, so nothing sneaks up on you.
-        </p>
+        <h1>Saved opportunities</h1>
+        <p className="mt-1.5 text-slate-400">Sorted by deadline, soonest first.</p>
       </div>
 
       {error && (
@@ -57,41 +75,55 @@ export default function SavedPage() {
       {!loading && !error && bookmarks?.length === 0 && (
         <EmptyState title="Nothing saved yet">
           <p>
-            Tap <strong className="text-amber-300">Save</strong> on any opportunity and it will show up here.{' '}
-            <Link to="/" className="font-semibold text-accent-300 hover:text-accent-400">
+            Tap <strong className="text-amber-300">Save</strong> on any opportunity and it will show up
+            here.{' '}
+            <Link to="/browse" className="font-semibold text-accent-300 hover:text-accent-400">
               Browse opportunities →
             </Link>
           </p>
         </EmptyState>
       )}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {(bookmarks || []).map((bookmark, index) => (
-          <div key={bookmark.opportunityId} className="flex flex-col gap-2">
-            <OpportunityCard
-              index={index}
-              opportunity={{
-                id: bookmark.opportunityId,
-                title: bookmark.title,
-                organization: bookmark.organization,
-                type: bookmark.type,
-                level: null,
-                description: null,
-                url: null,
-                deadline: bookmark.deadline,
-                tags: [],
-              }}
-            />
-            <button
-              onClick={() => remove(bookmark.opportunityId)}
-              className="self-end rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-rose-300"
-            >
-              <BookmarkX className="mr-1 inline size-3.5" />
-              Remove
-            </button>
-          </div>
-        ))}
+      <div className="dh-results">
+        {(bookmarks || []).map((b) => {
+          const item = { ...b, id: b.opportunityId }
+          const remaining = b.remaining
+          return (
+            <article key={item.id}>
+              <button
+                className="dh-cover"
+                aria-label={'Open details for ' + item.title}
+                onClick={() => preview(item.id)}
+              >
+                <Thumbnail item={item} />
+              </button>
+              <div className="dh-meta">
+                <span>{readable(item.type)}</span>
+                <span className={remaining >= 0 && remaining <= 7 * 86400000 ? 'dh-urgent' : ''}>
+                  {remaining < 0 ? 'Closed' : b.deadline ? 'Due ' + deadline(item) : 'Rolling'}
+                </span>
+              </div>
+              <h3>
+                <button onClick={() => preview(item.id)}>{item.title}</button>
+              </h3>
+              <p>{item.organization}</p>
+              <button onClick={() => remove(item.id)} className="dh-link mt-5 self-start">
+                <BookmarkX size={16} /> Remove
+              </button>
+            </article>
+          )
+        })}
       </div>
+      {selection && (
+        <OpportunityPreview
+          item={selection}
+          onDismiss={() => {
+            if (!isSaved(selection.id))
+              setBookmarks((current) => current.filter((b) => b.opportunityId !== selection.id))
+            setSelection(null)
+          }}
+        />
+      )}
     </section>
   )
 }

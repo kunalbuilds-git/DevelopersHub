@@ -28,7 +28,9 @@ export default function BookmarkButton({ opportunityId }) {
         markSaved(opportunityId, true)
       }
     } catch (err) {
-      if (err.status === 409) {
+      if (err.status === 401) {
+        window.location.href = '/login'
+      } else if (err.status === 409) {
         markSaved(opportunityId, true)
       } else if (err.status === 404) {
         markSaved(opportunityId, false)
@@ -71,7 +73,7 @@ export default function BookmarkButton({ opportunityId }) {
         {saved ? 'Saved' : 'Save'}
       </button>
       {error && (
-        <span className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md bg-rose-500/90 px-2 py-1 text-[0.68rem] font-medium text-white">
+        <span role="alert" className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md bg-rose-500/90 px-2 py-1 text-[0.68rem] font-medium text-white">
           {error}
         </span>
       )}

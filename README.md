@@ -322,7 +322,7 @@ objects with the same keys.
 |---|---|---|
 | `title` | yes | |
 | `organization` | yes | |
-| `type` | yes | `HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT` |
+| `type` | yes | `HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT`, `COMPETITION`, `RESEARCH`, `SCHOLARSHIP`, `FELLOWSHIP` |
 | `level` | no | `ANY`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`. Defaults to `ANY` |
 | `deadline` | no | `2027-01-31T18:00:00`, or just `2027-01-31` |
 | `link` | no | The application URL. `url` is accepted as an alias |
@@ -349,7 +349,7 @@ is still imported, and one bad row never stops the whole file.
   "results": [
     { "status": "IMPORTED", "row": 1, "title": "Summer Hackathon", "id": 42, "reason": null },
     { "status": "SKIPPED",  "row": 2, "title": "Broken One", "id": null,
-      "reason": "unknown type 'HACKATONN'. Allowed: HACKATHON, INTERNSHIP, PROGRAM, OPEN_SOURCE, EVENT" }
+      "reason": "unknown type 'HACKATONN'. Allowed: HACKATHON, INTERNSHIP, PROGRAM, OPEN_SOURCE, EVENT, COMPETITION, RESEARCH, SCHOLARSHIP, FELLOWSHIP" }
   ]
 }
 ```
@@ -388,7 +388,7 @@ All endpoints require a logged-in user.
 
 ### Opportunity types
 
-`HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT`. Any other value is rejected with `400`. Opportunities also carry a `level` (`ANY`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`) that is filterable via `?level=`.
+`HACKATHON`, `INTERNSHIP`, `PROGRAM`, `OPEN_SOURCE`, `EVENT`, `COMPETITION`, `RESEARCH`, `SCHOLARSHIP`, `FELLOWSHIP`. `EVENT` covers Tech Events. `PROGRAM` remains available for compatibility and is excluded from the eight homepage categories. Any other value is rejected with `400`. Opportunities also carry a `level` (`ANY`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`) that is filterable via `?level=`.
 
 ### Operations
 

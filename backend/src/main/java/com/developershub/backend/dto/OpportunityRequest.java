@@ -26,7 +26,7 @@ public class OpportunityRequest {
     private String organization;
 
     @NotNull
-    @Schema(description = "Category: HACKATHON, INTERNSHIP, PROGRAM, OPEN_SOURCE, EVENT")
+    @Schema(description = "Opportunity category (EVENT covers tech events, PROGRAM remains supported)")
     private OpportunityType type;
 
     @Schema(description = "Target level: ANY, BEGINNER, INTERMEDIATE, ADVANCED")

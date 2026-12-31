@@ -1,4 +1,6 @@
+import { useLayoutEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import About from './pages/landing/About.jsx'
 import Navbar from './components/Navbar.jsx'
 import BrowsePage from './pages/BrowsePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -22,13 +24,18 @@ function RequireAuth({ children, admin = false }) {
   return children
 }
 
-/** Shared shell for the app pages — the landing route sits outside it. */
 function AppShell() {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-[90px] max-[820px]:pt-[110px]">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-24 pt-20">
         <Routes>
+          <Route path="/about" element={<About />} />
           <Route path="/browse" element={<BrowsePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -67,27 +74,6 @@ function AppShell() {
           <Route path="*" element={<Navigate to="/browse" replace />} />
         </Routes>
       </main>
-      <footer className="border-t border-[color:var(--line-ink)] bg-paper">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-5 py-6 font-mono text-[11px] uppercase tracking-[0.14em] text-ink2 sm:flex-row sm:items-center">
-          <p>
-            DevelopersHub — <span className="normal-case tracking-normal">never miss a deadline</span>
-          </p>
-          <p>
-            <a
-              href="https://github.com/kunalbuilds-git/DevelopersHub"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors duration-150 hover:text-lime2"
-            >
-              GitHub
-            </a>
-            <span aria-hidden="true" className="mx-2">
-              ·
-            </span>
-            Built by Kunal
-          </p>
-        </div>
-      </footer>
     </div>
   )
 }
@@ -95,8 +81,17 @@ function AppShell() {
 export default function App() {
   return (
     <Routes>
-      {/* Landing: full-viewport pinned story, outside the app shell */}
-      <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/"
+        element={
+          <>
+            <Navbar />
+            <main>
+              <LandingPage />
+            </main>
+          </>
+        }
+      />
       <Route path="*" element={<AppShell />} />
     </Routes>
   )
